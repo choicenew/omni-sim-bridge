@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omnisim.io/schema/envelope.json",
+  "title": "OmniSIM Control Envelope",
+  "type": "object",
+  "required": ["v", "id", "type", "ts", "transport", "payload"],
+  "properties": {
+    "v": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "type": {
+      "type": "string",
+      "enum": [
+        "hello",
+        "call.dial",
+        "call.incoming",
+        "call.answer",
+        "call.hangup",
+        "call.hold",
+        "call.mute",
+        "call.dtmf",
+        "sms.send",
+        "sms.incoming",
+        "sms.ack",
+        "sim.status",
+        "ussd.request",
+        "ussd.response",
+        "switch.set",
+        "ping",
+        "pong"
+      ]
+    },
+    "ts": { "type": "integer" },
+    "transport": {
+      "type": "string",
+      "enum": ["ble", "vowlan", "relay", "sip"]
+    },
+    "callId": { "type": "string" },
+    "generation": { "type": "integer", "minimum": 0 },
+    "simSlot": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "payload": { "type": "object" }
+  }
+}
