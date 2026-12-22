@@ -26,13 +26,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax check
-        run: npm run check
-      - name: Unit tests
-        run: npm test
+      - name: Syntax check & unit tests
+        run: npm run check && npm test
+
+  android-app:
+    name: Android Gradle Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
 
   core-kotlin:
-    name: Kotlin Core Build & Test
+    name: Kotlin Core Test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -49,8 +63,19 @@ jobs:
       - name: Run Gradle test
         run: gradle test --no-daemon
 
+  ios-app:
+    name: iOS Xcode Build
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Tether iOS project (unsigned)
+        run: xcodebuild -project Tether.xcodeproj -scheme Tether -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+
   ios-kit:
-    name: Swift OmniSimKit Build & Test
+    name: Swift OmniSimKit Test
     runs-on: macos-latest
     defaults:
       run:

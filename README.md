@@ -1,14 +1,14 @@
 # OmniSIM Bridge
 
-**Unified, MIT-licensed cross-device SIM bridge for Android and iOS — supporting Bluetooth LE (E2EE), VoWLAN/Tailscale, Cloudflare Relay + PushKit, and standard SIP gateways.**
+**Unified, MIT-licensed cross-device SIM bridge for Android and iOS — combining the real runnable Tether (v1.3.8) Android/iOS apps with VoWLAN/Tailscale, Cloudflare Relay + PushKit, and standard SIP gateways.**
 
-[中文说明](#-中文说明) · [Protocol](protocol/PROTOCOL.md) · [Kotlin Core](core-kotlin/) · [Android Agent](android-agent/) · [iOS Kit](ios-client/) · [Relay Worker](relay-worker/)
+[中文说明](#-中文说明) · [Build & Install](docs/BUILD_AND_INSTALL.md) · [Integration](docs/INTEGRATION.md) · [SIP Guide](docs/SIP.md) · [Compatibility](docs/COMPATIBILITY.md) · [Protocol](protocol/PROTOCOL.md)
 
 ---
 
 ## Architecture
 
-One unified Android SIM holder core with pluggable, per-call-pinned transports:
+One unified Android SIM holder with pluggable, per-call-pinned transports:
 
 ```text
 iPhone / iPad / Apple Watch / SIP Phone / PBX
@@ -21,14 +21,15 @@ iPhone / iPad / Apple Watch / SIP Phone / PBX
         OmniSIM Core (unified envelope + CallTransportPinning)
                      │
                      ▼
-     Android Agent (Telecom + Dual-SIM SMS + Shizuku Audio Bridge)
+   Android Holder (Tether Android App + Shizuku Helper / OmniSIM Agent)
 ```
 
-### Key Design Principles
-1. **100% MIT License** — Clean-room implementation inspired by open patterns across Tether (MIT), MahoGSM/Madoka (MIT), and modern cross-device relay designs.
-2. **Per-call transport pinning** — Each call selects a transport (`BLE`, `VOWLAN`, `RELAY`, or `SIP`) at setup and stays pinned for the lifetime of that `callId` + `generation` to prevent mid-call drift.
-3. **End-to-end encryption** — QR-code pairing exchanges P-256 public keys and a short-lived token; sessions derive AES-256-GCM keys via ECDH + HKDF-SHA256.
-4. **Standard SIP interoperability** — Built-in `SipBridge` maps OmniSIM call/SMS events directly to SIP `INVITE`, `BYE`, `CANCEL`, `INFO` (DTMF), and `MESSAGE` (SMS).
+### Key Features
+- **Runnable apps included** — Full Tether (`1.3.8`, MIT) Android (`android/`) and iOS (`ios/`) projects ready to build and install.
+- **100% MIT License** — Clean-room extensions inspired by Tether (MIT), Madoka/`gsm2sip-client-android` (MIT), and open relay/VoWLAN designs (see [`NOTICE`](NOTICE)).
+- **Per-call transport pinning** — Each call selects a transport (`BLE`, `VOWLAN`, `RELAY`, or `SIP`) at setup and stays pinned for that `callId` + `generation`.
+- **End-to-end encryption** — QR-code pairing exchanges P-256 public keys; sessions derive AES-256-GCM keys via ECDH + HKDF-SHA256.
+- **Standard SIP interoperability** — Built-in `SipBridge` / `SipAdapter` maps calls, DTMF, and dual-SIM SMS to SIP `INVITE`, `BYE`, `CANCEL`, `INFO`, and `MESSAGE`.
 
 ---
 
@@ -36,35 +37,63 @@ iPhone / iPad / Apple Watch / SIP Phone / PBX
 
 | Path | Description |
 | --- | --- |
+| `android/` | Runnable Tether Android Gradle project (`app`, `client`, `core`, `core-android`, `helper`) |
+| `ios/` | Runnable Tether iOS Xcode project (`Tether.xcodeproj`, `Tether`, `TetherCore`, tests) |
+| `tools/` | Upstream helper scripts & utilities |
+| `Package.swift` | Root Swift Package manifest |
+| `TETHER_VERSION` | Integrated Tether version (`1.3.8`) |
 | `protocol/` | Wire protocol spec (`PROTOCOL.md`) and JSON schema (`envelope.json`) |
-| `core-kotlin/` | Pure Kotlin/JVM 17 SDK: protocol models, E2EE crypto, transport router, SIP bridge |
-| `android-agent/` | Android SIM holder scaffold: Telecom, dual-SIM SMS forwarder, Shizuku audio bridge |
-| `ios-client/` | Swift 5.9+ SPM package (`OmniSimKit`): CryptoKit E2EE, CallKit, PushKit relay |
-| `relay-worker/` | Cloudflare Workers Relay (TypeScript) for signaling, device registry & APNs push |
+| `core-kotlin/` | Pure Kotlin/JVM 17 SDK: `SessionCrypto`, `CallTransportRouter`, `BleFraming`, `VowlanFraming`, `SipBridge` |
+| `android-agent/` | OmniSIM Android agent extensions: `OmniTelecomService`, `ShizukuAudioBridge`, `SmsForwarder`, `SipGatewayAdapter` |
+| `ios-client/` | Swift 5.9+ SPM package (`OmniSimKit`): CryptoKit E2EE, `CallKitManager`, `PushKitRelay`, `SipAdapter` |
+| `relay-worker/` | Cloudflare Workers Relay (ES modules, zero runtime deps) for signaling, pinning & PushKit wake |
+| `docs/` | Integration, SIP/SDP, compatibility, and build/install guides |
+
+---
+
+## Quick Start (One-Command Builds)
+
+```bash
+# 1. Validate protocol schema & run Relay Worker checks/tests
+jq empty protocol/schema/envelope.json && (cd relay-worker && npm run check && npm test)
+
+# 2. Build Android Debug APK (requires JDK 17 + Android SDK)
+cd android && ./gradlew :app:assembleDebug
+
+# 3. Build / test iOS app (macOS + Xcode required)
+cd ios && xcodebuild -project Tether.xcodeproj -scheme Tether -destination 'generic/platform=iOS' build
+```
+
+See [`docs/BUILD_AND_INSTALL.md`](docs/BUILD_AND_INSTALL.md) for full APK, Shizuku helper, iOS IPA (Xcode / AltStore / SideStore), Cloudflare Relay, and SIP gateway instructions.
 
 ---
 
 ## 中文说明
 
-**OmniSIM Bridge** 是一个完全 **MIT 开源** 的跨设备 SIM 卡桥接方案，整合了以下全部能力：
+**OmniSIM Bridge** 是一个完全 **MIT 开源** 的跨设备 SIM 卡桥接方案，已整合可运行的 **Tether（v1.3.8）Android / iOS 应用**，并扩展了 VoWLAN/Tailscale、Cloudflare Relay + PushKit 后台唤醒与标准 SIP 网关模块。
 
+- **开箱即用的客户端**：`android/` 与 `ios/` 包含完整的 Android Gradle 工程与 iOS Xcode 工程。
 - **近场直连（BLE）**：端到端加密（P-256 + AES-256-GCM），无需服务器、无需蓝牙配对。
 - **局域网 / 热点 / Tailscale 直连（VoWLAN / TLS）**：低延迟高清音频传输。
 - **远程与后台唤醒（Cloudflare Relay + PushKit）**：解决 iOS 后台被杀导致漏接来电的问题。
-- **标准 SIP 支持**：内置 `SipBridge` 适配层，可直接对接 PBX、软电话和标准 SIP 客户端。
-- **Android 统一音频桥**：基于 Shizuku `UserService` 与 `TYPE_TELEPHONY` 的双向通话音频抽象。
+- **标准 SIP 支持**：内置 `SipBridge` / `SipAdapter` 适配层，可直接对接 Asterisk / FreeSWITCH / 软电话。
 
-### 快速验证
+### 快速构建命令
 ```bash
-# Relay Worker TypeScript type-check (if dependencies installed)
-cd relay-worker && npm run check
+# 校验协议 Schema 并运行 Relay Worker 测试
+jq empty protocol/schema/envelope.json && (cd relay-worker && npm run check && npm test)
 
-# Initialize Kotlin/Gradle build on a machine with Gradle + JDK 17+
-cd core-kotlin && gradle test
+# 构建 Android Debug APK（需要 JDK 17 + Android SDK）
+cd android && ./gradlew :app:assembleDebug
+
+# 构建 iOS 应用（需要 macOS + Xcode）
+cd ios && xcodebuild -project Tether.xcodeproj -scheme Tether -destination 'generic/platform=iOS' build
 ```
+
+详细安装步骤（含 Shizuku Helper、AltStore / SideStore 侧载、Cloudflare 部署与 SIP 配置）请查看 [`docs/BUILD_AND_INSTALL.md`](docs/BUILD_AND_INSTALL.md)。
 
 ---
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · Third-party notices: [`NOTICE`](NOTICE)
