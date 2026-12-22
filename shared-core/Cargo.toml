@@ -6,4 +6,6 @@ members = [
     "crates/omnisim-vowlan",
     "crates/omnisim-sms",
     "crates/omnisim-modem",
+    "crates/omnisim-sip-server",
+    "crates/omnisim-esim",
 ]

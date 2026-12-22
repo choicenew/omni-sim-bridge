@@ -185,6 +185,90 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     );
   }
 
+  Future<void> _showAddEsimProfileDialog() async {
+    final nicknameCtrl = TextEditingController();
+    final providerCtrl = TextEditingController(text: 'lpac · OpenWrt');
+    final iccidCtrl = TextEditingController();
+
+    final created = await showDialog<EsimProfileItem>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('Add eSIM Profile'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nicknameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nickname',
+                  hintText: 'Work EU',
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: providerCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Provider / Backend',
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: iccidCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'ICCID',
+                  hintText: '89012345678901234567',
+                  isDense: true,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final nickname = nicknameCtrl.text.trim();
+                final iccid = iccidCtrl.text.trim();
+                if (nickname.isEmpty || iccid.isEmpty) return;
+                Navigator.of(ctx).pop(
+                  EsimProfileItem(
+                    iccid: iccid,
+                    nickname: nickname,
+                    provider: providerCtrl.text.trim().isEmpty
+                        ? 'lpac'
+                        : providerCtrl.text.trim(),
+                    enabled: true,
+                  ),
+                );
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+
+    nicknameCtrl.dispose();
+    providerCtrl.dispose();
+    iccidCtrl.dispose();
+
+    if (created == null || !mounted) return;
+    setState(() {
+      _state = _state.copyWith(
+        esimProfiles: <EsimProfileItem>[..._state.esimProfiles, created],
+      );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added eSIM profile: ${created.nickname}')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -510,6 +594,123 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
         const SizedBox(height: 8),
         Card(
           color: const Color(0xFF171C26),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.alt_route, size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Network Routing Control',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    Text(
+                      _state.networkMode.label,
+                      style: const TextStyle(fontSize: 12, color: Colors.lightBlueAccent),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<NetworkMode>(
+                    segments: NetworkMode.values
+                        .map(
+                          (m) => ButtonSegment<NetworkMode>(
+                            value: m,
+                            label: Text(m.label, style: const TextStyle(fontSize: 12)),
+                          ),
+                        )
+                        .toList(),
+                    selected: <NetworkMode>{_state.networkMode},
+                    onSelectionChanged: (sel) {
+                      setState(() => _state = _state.copyWith(networkMode: sel.first));
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.ring_volume_outlined),
+            title: const Text('Local SIP & Multi-Device Ring'),
+            subtitle: Text(
+              _state.sipEnabled
+                  ? '${_state.localSipDevices.where((d) => d.online).length}/${_state.localSipDevices.length} home devices ready'
+                  : 'SIP disabled (optional)',
+            ),
+            children: [
+              SwitchListTile(
+                dense: true,
+                title: const Text('Enable Local SIP (Optional)'),
+                subtitle: Text(
+                  _state.sipEnabled
+                      ? 'Parallel ring enabled across LAN/Wi-Fi devices'
+                      : 'Local SIP registrar bypassed',
+                ),
+                value: _state.sipEnabled,
+                onChanged: (val) => setState(() => _state = _state.copyWith(sipEnabled: val)),
+              ),
+              SwitchListTile(
+                dense: true,
+                title: const Text('Wi-Fi SIP Sync'),
+                subtitle: const Text('Auto-sync registrations on trusted Wi-Fi'),
+                value: _state.wifiSipSync,
+                onChanged: _state.sipEnabled
+                    ? (val) => setState(() => _state = _state.copyWith(wifiSipSync: val))
+                    : null,
+              ),
+              SwitchListTile(
+                dense: true,
+                title: const Text('Hotspot LAN Mode'),
+                subtitle: const Text('Serve local SIP registrar over device hotspot'),
+                value: _state.hotspotActive,
+                onChanged: _state.sipEnabled
+                    ? (val) => setState(() => _state = _state.copyWith(hotspotActive: val))
+                    : null,
+              ),
+              const Divider(height: 1),
+              ..._state.localSipDevices.map((device) {
+                final ready = _state.sipEnabled && device.online;
+                return ListTile(
+                  dense: true,
+                  leading: Icon(
+                    ready ? Icons.phonelink_ring : Icons.devices_outlined,
+                    color: ready ? Colors.greenAccent : Colors.white38,
+                  ),
+                  title: Text(device.label),
+                  subtitle: Text(device.endpoint),
+                  trailing: Text(
+                    !_state.sipEnabled
+                        ? 'SIP Off'
+                        : device.ringing
+                            ? 'Ringing'
+                            : device.online
+                                ? 'Ring Ready'
+                                : 'Offline',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: ready ? Colors.greenAccent : Colors.white54,
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
           child: ListTile(
             leading: const Icon(Icons.cloud_outlined),
             title: const Text('Relay Endpoint'),
@@ -663,12 +864,11 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                       label: Text(_state.lpacAvailable ? 'lpac: online' : 'lpac: offline'),
                       visualDensity: VisualDensity.compact,
                     ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'SimAdmin-Enhance profile management',
-                        style: TextStyle(fontSize: 12, color: Colors.white54),
-                      ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _showAddEsimProfileDialog,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add Profile'),
                     ),
                   ],
                 ),

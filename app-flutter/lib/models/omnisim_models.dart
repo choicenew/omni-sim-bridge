@@ -294,6 +294,58 @@ class SipTrunkConfig {
   }
 }
 
+/// App-level network routing mode matching `omnisim-sip-server`.
+enum NetworkMode {
+  auto('auto', 'Auto'),
+  wifiOnly('wifi_only', 'Wi-Fi'),
+  cellularOnly('cellular_only', 'Cellular'),
+  hotspotLan('hotspot_lan', 'Hotspot');
+
+  const NetworkMode(this.wireValue, this.label);
+  final String wireValue;
+  final String label;
+
+  static NetworkMode fromWire(String value) {
+    return NetworkMode.values.firstWhere(
+      (m) => m.wireValue == value,
+      orElse: () => NetworkMode.auto,
+    );
+  }
+}
+
+/// Home device registered on the optional local SIP registrar for parallel ring.
+class LocalSipDevice {
+  const LocalSipDevice({
+    required this.deviceId,
+    required this.label,
+    required this.endpoint,
+    required this.ringing,
+    required this.online,
+  });
+
+  final String deviceId;
+  final String label;
+  final String endpoint;
+  final bool ringing;
+  final bool online;
+
+  LocalSipDevice copyWith({
+    String? deviceId,
+    String? label,
+    String? endpoint,
+    bool? ringing,
+    bool? online,
+  }) {
+    return LocalSipDevice(
+      deviceId: deviceId ?? this.deviceId,
+      label: label ?? this.label,
+      endpoint: endpoint ?? this.endpoint,
+      ringing: ringing ?? this.ringing,
+      online: online ?? this.online,
+    );
+  }
+}
+
 /// Top-level immutable UI state for the OmniSIM Bridge client.
 class OmniSimBridgeState {
   const OmniSimBridgeState({
@@ -323,6 +375,11 @@ class OmniSimBridgeState {
       user: '',
       enabled: false,
     ),
+    this.sipEnabled = true,
+    this.wifiSipSync = true,
+    this.hotspotActive = false,
+    this.networkMode = NetworkMode.auto,
+    this.localSipDevices = const <LocalSipDevice>[],
   });
 
   final bool isConnected;
@@ -340,6 +397,11 @@ class OmniSimBridgeState {
   final List<EsimProfileItem> esimProfiles;
   final List<MeshNodeItem> meshNodes;
   final SipTrunkConfig sipTrunk;
+  final bool sipEnabled;
+  final bool wifiSipSync;
+  final bool hotspotActive;
+  final NetworkMode networkMode;
+  final List<LocalSipDevice> localSipDevices;
 
   OmniSimBridgeState copyWith({
     bool? isConnected,
@@ -353,6 +415,11 @@ class OmniSimBridgeState {
     List<EsimProfileItem>? esimProfiles,
     List<MeshNodeItem>? meshNodes,
     SipTrunkConfig? sipTrunk,
+    bool? sipEnabled,
+    bool? wifiSipSync,
+    bool? hotspotActive,
+    NetworkMode? networkMode,
+    List<LocalSipDevice>? localSipDevices,
   }) {
     return OmniSimBridgeState(
       isConnected: isConnected ?? this.isConnected,
@@ -370,6 +437,11 @@ class OmniSimBridgeState {
       esimProfiles: esimProfiles ?? this.esimProfiles,
       meshNodes: meshNodes ?? this.meshNodes,
       sipTrunk: sipTrunk ?? this.sipTrunk,
+      sipEnabled: sipEnabled ?? this.sipEnabled,
+      wifiSipSync: wifiSipSync ?? this.wifiSipSync,
+      hotspotActive: hotspotActive ?? this.hotspotActive,
+      networkMode: networkMode ?? this.networkMode,
+      localSipDevices: localSipDevices ?? this.localSipDevices,
     );
   }
 
@@ -381,6 +453,33 @@ class OmniSimBridgeState {
       pinningEnabled: true,
       relayEndpoint: 'https://relay.omnisim.example/v1',
       sipDomain: 'pbx.local',
+      sipEnabled: true,
+      wifiSipSync: true,
+      hotspotActive: false,
+      networkMode: NetworkMode.auto,
+      localSipDevices: [
+        LocalSipDevice(
+          deviceId: 'desk-phone-01',
+          label: 'Living Room Desk',
+          endpoint: 'sip:1001@192.168.1.42:5060',
+          ringing: false,
+          online: true,
+        ),
+        LocalSipDevice(
+          deviceId: 'tablet-kitchen',
+          label: 'Kitchen Tablet',
+          endpoint: 'sip:1002@192.168.1.57:5060',
+          ringing: false,
+          online: true,
+        ),
+        LocalSipDevice(
+          deviceId: 'laptop-study',
+          label: 'Study Laptop',
+          endpoint: 'sip:1003@100.64.12.19:5060',
+          ringing: false,
+          online: false,
+        ),
+      ],
       voWifiStatus: VoWifiStatus(
         available: true,
         registered: true,

@@ -97,8 +97,41 @@ void main() {
         .clearSnackBars();
     await tester.pumpAndSettle();
     expect(find.text('Strict Transport Pinning'), findsOneWidget);
-    expect(find.text('VoWLAN / Tailscale Pairing'), findsOneWidget);
+    expect(find.text('Network Routing Control'), findsOneWidget);
+
+    // Switch NetworkMode: Wi-Fi -> Cellular -> Hotspot
+    await tester.tap(find.text('Wi-Fi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wi-Fi'), findsNWidgets(2)); // header badge + segment
+    await tester.tap(find.text('Cellular'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cellular'), findsNWidgets(2));
+    await tester.tap(find.text('Hotspot'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hotspot'), findsNWidgets(2));
+
+    // Expand Local SIP & Multi-Device Ring card and verify home devices + optional toggle
+    await tester.ensureVisible(find.text('Local SIP & Multi-Device Ring'));
+    await tester.tap(find.text('Local SIP & Multi-Device Ring'));
+    await tester.pumpAndSettle();
+    expect(find.text('Living Room Desk'), findsOneWidget);
+    expect(find.text('Kitchen Tablet'), findsOneWidget);
+    expect(find.text('Study Laptop'), findsOneWidget);
+    expect(find.text('Ring Ready'), findsNWidgets(2));
+    expect(find.text('Wi-Fi SIP Sync'), findsOneWidget);
+    expect(find.text('Hotspot LAN Mode'), findsOneWidget);
+
+    // Toggle optional Local SIP off, then back on
+    await tester.tap(find.text('Enable Local SIP (Optional)'));
+    await tester.pumpAndSettle();
+    expect(find.text('SIP disabled (optional)'), findsOneWidget);
+    expect(find.text('SIP Off'), findsNWidgets(3));
+    await tester.tap(find.text('Enable Local SIP (Optional)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ring Ready'), findsNWidgets(2));
+
     await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
+    expect(find.text('VoWLAN / Tailscale Pairing'), findsOneWidget);
     expect(find.text('Multi-node Mesh / Relay'), findsOneWidget);
     expect(find.text('eSIM / Debian / OpenWrt (lpac)'), findsOneWidget);
     expect(find.text('SIP Trunk Summary'), findsOneWidget);
@@ -114,13 +147,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('https://relay-jp.omnisim.example/v1'), findsWidgets);
 
-    // Expand eSIM / Debian / OpenWrt (lpac) card
+    // Expand eSIM / Debian / OpenWrt (lpac) card, verify Add Profile & toggle
     await tester.scrollUntilVisible(find.text('eSIM / Debian / OpenWrt (lpac)'), 200);
     await tester.ensureVisible(find.text('eSIM / Debian / OpenWrt (lpac)'));
     await tester.tap(find.text('eSIM / Debian / OpenWrt (lpac)'));
     await tester.pumpAndSettle();
     expect(find.text('lpac: online'), findsOneWidget);
+    expect(find.text('Add Profile'), findsOneWidget);
     expect(find.textContaining('Travel US'), findsOneWidget);
+    await tester.tap(find.textContaining('Travel US'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0/2 active'), findsOneWidget);
 
     // Expand SIP Trunk Summary card
     await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
@@ -204,6 +241,20 @@ void main() {
     );
     expect(msg.resolvedOtpCode, '987654');
     expect(msg.isDeduplicated, isTrue);
+
+    expect(NetworkMode.fromWire('wifi_only'), NetworkMode.wifiOnly);
+    expect(NetworkMode.fromWire('cellular_only'), NetworkMode.cellularOnly);
+    expect(NetworkMode.fromWire('hotspot_lan'), NetworkMode.hotspotLan);
+    expect(NetworkMode.fromWire('unknown'), NetworkMode.auto);
+
+    const sipDevice = LocalSipDevice(
+      deviceId: 'desk-1',
+      label: 'Desk',
+      endpoint: 'sip:1001@192.168.1.2:5060',
+      ringing: false,
+      online: true,
+    );
+    expect(sipDevice.copyWith(ringing: true).ringing, isTrue);
   });
 
   test('Rust core bridge mirror enforces backoff and call pinning', () {

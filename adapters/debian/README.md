@@ -17,8 +17,18 @@ cargo test
 cargo build --release
 ./target/release/omnisim-daemon --version
 ./target/release/omnisim-daemon --health --mode vowlan
+./target/release/omnisim-daemon --health --sip-enabled false --network-mode wifi --lpac-bin /usr/local/bin/lpac
 ./target/release/omnisim-daemon --self-test --mode vowlan
 ```
+
+### CLI Flags
+
+- `--mode <vowlan|relay|sip|ble>` — active transport mode (default: `vowlan`)
+- `--sip-enabled <true|false>` — toggle optional local SIP server (default: `true`)
+- `--network-mode <auto|wifi|cellular|hotspot>` — preferred routing policy (default: `auto`)
+- `--lpac-bin <path>` — path to external `lpac` eUICC CLI binary (default: `lpac`)
+- `--health` — prints JSON health status including `sip_enabled`, `network_mode`, `hotspot_ready`, and `lpac_bin`
+- `--self-test` — exercises `omnisim-core` router pinning, BLE chunking/reassembly, SIP INVITE formatting, and backoff
 
 ### Cross-compile for ARM64 (OpenStick MSM8916 / Debian ARM64)
 

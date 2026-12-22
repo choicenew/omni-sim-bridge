@@ -7,6 +7,10 @@ name = "omnisim-core"
 version = "0.1.0"
 
 [[package]]
+name = "omnisim-esim"
+version = "0.1.0"
+
+[[package]]
 name = "omnisim-ffi"
 version = "0.1.0"
 dependencies = [
@@ -16,6 +20,13 @@ dependencies = [
 [[package]]
 name = "omnisim-modem"
 version = "0.1.0"
+
+[[package]]
+name = "omnisim-sip-server"
+version = "0.1.0"
+dependencies = [
+ "omnisim-core",
+]
 
 [[package]]
 name = "omnisim-sms"
