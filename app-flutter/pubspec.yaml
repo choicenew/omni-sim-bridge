@@ -1,0 +1,18 @@
+name: omnisim_bridge
+description: Unified Flutter UI for OmniSIM Bridge (BLE / VoWLAN / Relay / SIP).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

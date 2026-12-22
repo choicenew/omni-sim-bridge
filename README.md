@@ -42,6 +42,8 @@ iPhone / iPad / Apple Watch / SIP Phone / PBX
 | `tools/` | Upstream helper scripts & utilities |
 | `Package.swift` | Root Swift Package manifest |
 | `TETHER_VERSION` | Integrated Tether version (`1.3.8`) |
+| `shared-core/` | Modular Rust workspace (`omnisim-core`): protocol, BLE framing, SIP bridge, reconnect backoff |
+| `app-flutter/` | Unified cross-platform Flutter UI (Keypad, Messages, Recents, Contacts, Link) |
 | `protocol/` | Wire protocol spec (`PROTOCOL.md`) and JSON schema (`envelope.json`) |
 | `core-kotlin/` | Pure Kotlin/JVM 17 SDK: `SessionCrypto`, `CallTransportRouter`, `BleFraming`, `VowlanFraming`, `SipBridge` |
 | `android-agent/` | OmniSIM Android agent extensions: `OmniTelecomService`, `ShizukuAudioBridge`, `SmsForwarder`, `SipGatewayAdapter` |

@@ -5,3 +5,8 @@ node_modules/
 .DS_Store
 *.iml
 .idea/
+target/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
