@@ -20,7 +20,7 @@ public protocol CallKitManagerDelegate: AnyObject {
     func callKitDidChangeAudioRoute(route: OmniSimAudioRoute)
 }
 
-#if canImport(CallKit)
+#if canImport(CallKit) && !os(macOS) && !os(tvOS)
 import CallKit
 #if canImport(AVFoundation)
 import AVFoundation
