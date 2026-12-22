@@ -96,6 +96,18 @@ cd ios && xcodebuild -project Tether.xcodeproj -scheme Tether -destination 'gene
 
 ---
 
+## Sponsorship / 赞助上架
+
+If you find OmniSIM Bridge useful and would like to help bring official signed builds to the **Apple App Store** and **Google Play**, sponsorship for developer account fees and store publishing is warmly welcomed via GitHub Issues or contacting the author (`choicenew`).
+
+如果你觉得这个项目有用，欢迎赞助支持 **Apple Developer / Google Play 开发者账号及官方上架费用**（可通过 GitHub Issue 联系作者 `choicenew`）。
+
+---
+
 ## License
 
-[MIT](LICENSE) · Third-party notices: [`NOTICE`](NOTICE)
+**Source-Available, Noncommercial — All Rights Reserved (`choicenew`)**. See [`LICENSE`](LICENSE) for full terms. Commercial use, redistribution, and app store publishing are reserved exclusively for the author unless written permission is granted.
+
+**保留所有权 · 仅限非商用**：详见 [`LICENSE`](LICENSE)。商业使用、商业分发及应用商店上架权利仅保留给作者本人（`choicenew`）。
+
+Third-party open-source components (such as MIT-licensed upstream code) remain under their own original licenses; see [`NOTICE`](NOTICE).

@@ -1,21 +1,40 @@
-MIT License
+OmniSIM Bridge Source-Available Noncommercial License
+Copyright (c) 2026 choicenew. All rights reserved.
 
-Copyright (c) 2026 OmniSIM Bridge Contributors
+1. Scope and Ownership
+This license applies to the original code, architecture, documentation, and
+modifications authored for OmniSIM Bridge ("the Software"). All rights not
+explicitly granted below are reserved exclusively by the author (choicenew).
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+2. Permitted Uses (Noncommercial Only)
+You may view, download, compile, and use the Software for personal, private,
+educational, or noncommercial research purposes only, provided that you retain
+this copyright notice and license text in all copies.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+3. Restrictions (No Commercial Use)
+Without prior written permission from the author, you may NOT:
+- Use the Software, in whole or in part, for any commercial purpose or revenue
+  generation (including paid apps, SaaS, hosted services, consulting, or
+  bundling with commercial hardware/software).
+- Redistribute modified or unmodified builds commercially, including publishing
+  to the Apple App Store, Google Play Store, or other commercial marketplaces.
 
+4. Commercial Rights Reserved to Author
+Exclusive commercial rights—including commercial licensing, distribution,
+hosted services, and App Store / Google Play publishing—are reserved solely
+by the author (choicenew).
+
+5. Third-Party Components
+Third-party open-source components included in or referenced by this repository
+(such as MIT-licensed code listed in NOTICE) remain subject to their respective
+original licenses. Nothing in this license restricts rights granted by those
+third-party licenses to their original components.
+
+6. Disclaimer
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
