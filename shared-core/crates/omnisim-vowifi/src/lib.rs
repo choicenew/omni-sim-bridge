@@ -7,6 +7,8 @@
 //! - IKEv2 + EAP-AKA tunnel state machine
 //! - VoHive / VoCat / DJI 4G / EC20 multi-module gateway node descriptor
 
+pub use ipsec_parser;
+
 pub const IKEV2_HEADER_LEN: usize = 28;
 pub const IKEV2_VERSION: u8 = 0x20; // major=2, minor=0
 
@@ -38,6 +40,7 @@ pub enum VoWifiError {
     InvalidVersion(u8),
     UnknownExchangeType(u8),
     InvalidTransition { from: IkeV2State, to: IkeV2State },
+    IpsecParseFailed(String),
 }
 
 /// Derives the standard 3GPP TS 23.003 ePDG FQDN from MCC and MNC.
@@ -164,6 +167,46 @@ pub struct VoHiveNode {
     pub esim_ready: bool,
 }
 
+/// Parses an RFC 7296 IKEv2 message using the real `ipsec-parser` crate.
+///
+/// Calls `ipsec_parser::parse_ikev2_header` followed by
+/// `ipsec_parser::parse_ikev2_payload_list` over the declared message body.
+pub fn parse_ikev2_with_ipsec_parser(
+    bytes: &[u8],
+) -> Result<(ipsec_parser::IkeV2Header, Vec<ipsec_parser::IkeV2Payload<'_>>), VoWifiError> {
+    let (rest, header) = ipsec_parser::parse_ikev2_header(bytes)
+        .map_err(|e| VoWifiError::IpsecParseFailed(format!("header parse error: {e}")))?;
+
+    let declared_len = header.length as usize;
+    if declared_len < IKEV2_HEADER_LEN {
+        return Err(VoWifiError::IpsecParseFailed(format!(
+            "declared IKEv2 length {declared_len} < {IKEV2_HEADER_LEN}"
+        )));
+    }
+    let body_len = declared_len - IKEV2_HEADER_LEN;
+    if rest.len() < body_len {
+        return Err(VoWifiError::IpsecParseFailed(format!(
+            "truncated IKEv2 body: expected {body_len} bytes, got {}",
+            rest.len()
+        )));
+    }
+
+    let payload_bytes = &rest[..body_len];
+    let (_, payloads_res) =
+        ipsec_parser::parse_ikev2_payload_list(payload_bytes, header.next_payload)
+            .map_err(|e| VoWifiError::IpsecParseFailed(format!("payload parse error: {e}")))?;
+    let payloads = payloads_res
+        .map_err(|e| VoWifiError::IpsecParseFailed(format!("payload list error: {e:?}")))?;
+
+    // Drop the leading Dummy sentinel inserted by ipsec-parser's fold.
+    let parsed_payloads = payloads
+        .into_iter()
+        .filter(|p| !matches!(p.content, ipsec_parser::IkeV2PayloadContent::Dummy))
+        .collect();
+
+    Ok((header, parsed_payloads))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,5 +265,59 @@ mod tests {
             esim_ready: true,
         };
         assert!(node.vowifi_ready && node.esim_ready);
+    }
+
+    #[test]
+    fn parses_real_rfc7296_header_and_nonce_payload_with_ipsec_parser() {
+        // RFC 7296 IKE_SA_INIT header (28 bytes) + Nonce payload (4-byte hdr + 16-byte nonce = 20 bytes)
+        let nonce_data = [0xAA_u8; 16];
+        let total_len = (IKEV2_HEADER_LEN + 4 + nonce_data.len()) as u32;
+        let hdr = IkeV2Header {
+            initiator_spi: 0xDEAD_BEEF_0102_0304,
+            responder_spi: 0x0000_0000_0000_0000,
+            next_payload: 40, // Nonce (RFC 7296 section 3.2)
+            version: IKEV2_VERSION,
+            exchange_type: IkeExchangeType::IkeSaInit,
+            flags: 0x08, // Initiator
+            message_id: 0,
+            length: total_len,
+        };
+
+        let mut pkt = Vec::with_capacity(total_len as usize);
+        pkt.extend_from_slice(&hdr.encode());
+        // Generic payload header: next_payload=0 (None), critical+reserved=0, length=20
+        pkt.push(0);
+        pkt.push(0);
+        pkt.extend_from_slice(&((4 + nonce_data.len()) as u16).to_be_bytes());
+        pkt.extend_from_slice(&nonce_data);
+
+        let (parsed_hdr, payloads) = parse_ikev2_with_ipsec_parser(&pkt).unwrap();
+        assert_eq!(parsed_hdr.init_spi, 0xDEAD_BEEF_0102_0304);
+        assert_eq!(parsed_hdr.resp_spi, 0);
+        assert_eq!(parsed_hdr.exch_type, ipsec_parser::IkeExchangeType::IKE_SA_INIT);
+        assert_eq!(parsed_hdr.maj_ver, 2);
+        assert_eq!(parsed_hdr.min_ver, 0);
+        assert_eq!(parsed_hdr.length, total_len);
+        assert_eq!(payloads.len(), 1);
+        match &payloads[0].content {
+            ipsec_parser::IkeV2PayloadContent::Nonce(n) => assert_eq!(n.nonce_data, &nonce_data[..]),
+            other => panic!("expected Nonce payload, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn ipsec_parser_rejects_truncated_ikev2_packet() {
+        let hdr = IkeV2Header {
+            initiator_spi: 1,
+            responder_spi: 2,
+            next_payload: 40,
+            version: IKEV2_VERSION,
+            exchange_type: IkeExchangeType::IkeSaInit,
+            flags: 0x08,
+            message_id: 0,
+            length: 48, // claims 20 bytes of payload, none provided
+        };
+        assert!(parse_ikev2_with_ipsec_parser(&hdr.encode()).is_err());
+        assert!(parse_ikev2_with_ipsec_parser(&[0u8; 8]).is_err());
     }
 }
