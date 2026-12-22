@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-modem"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-dependency AT command builders/parsers, multi-line SIM/eSIM models, lpac JSON parser, and VoWiFi/SIP trunk config for OmniSIM Bridge"
+
+[dependencies]

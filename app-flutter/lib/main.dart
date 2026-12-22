@@ -49,11 +49,28 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
   String _dialBuffer = '';
   String _contactQuery = '';
   OmniSimBridgeState _state = OmniSimBridgeState.demo();
+  late final TextEditingController _ipv4Controller;
+  late final TextEditingController _portController;
+  late final TextEditingController _pairingCodeController;
 
   @override
   void initState() {
     super.initState();
     _platform = widget.platform ?? MockOmniSimPlatform();
+    _ipv4Controller = TextEditingController(text: _state.voWifiStatus.ipv4);
+    _portController = TextEditingController(
+      text: _state.voWifiStatus.port > 0 ? '${_state.voWifiStatus.port}' : '',
+    );
+    _pairingCodeController =
+        TextEditingController(text: _state.voWifiStatus.pairingCode);
+  }
+
+  @override
+  void dispose() {
+    _ipv4Controller.dispose();
+    _portController.dispose();
+    _pairingCodeController.dispose();
+    super.dispose();
   }
 
   void _appendDigit(String digit) {
@@ -97,6 +114,74 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('SMS queued to $to')),
+    );
+  }
+
+  void _applyVoWifiPairing() {
+    final ipv4 = _ipv4Controller.text.trim();
+    final port = int.tryParse(_portController.text.trim()) ?? 0;
+    final code = _pairingCodeController.text.trim();
+    final ipv4Regex = RegExp(
+      r'^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$',
+    );
+    final codeRegex = RegExp(r'^\d{6}$');
+
+    if (!ipv4Regex.hasMatch(ipv4) || port < 1 || port > 65535 || !codeRegex.hasMatch(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid IPv4, port (1-65535), and 6-digit code'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _state = _state.copyWith(
+        voWifiStatus: _state.voWifiStatus.copyWith(
+          available: true,
+          registered: true,
+          ipv4: ipv4,
+          port: port,
+          pairingCode: code,
+        ),
+      );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('VoWLAN pairing updated: $ipv4:$port')),
+    );
+  }
+
+  void _selectMeshNode(String nodeId) {
+    MeshNodeItem? chosen;
+    final updated = _state.meshNodes.map((node) {
+      final isTarget = node.id == nodeId;
+      if (isTarget) chosen = node;
+      return node.copyWith(active: isTarget);
+    }).toList();
+
+    setState(() {
+      _state = _state.copyWith(
+        meshNodes: updated,
+        relayEndpoint: chosen?.url ?? _state.relayEndpoint,
+      );
+    });
+  }
+
+  void _toggleEsimProfile(String iccid, bool enabled) {
+    final updated = _state.esimProfiles.map((profile) {
+      if (profile.iccid == iccid) {
+        return profile.copyWith(enabled: enabled);
+      }
+      return profile;
+    }).toList();
+    setState(() => _state = _state.copyWith(esimProfiles: updated));
+  }
+
+  void _toggleSipTrunk(bool enabled) {
+    setState(
+      () => _state = _state.copyWith(
+        sipTrunk: _state.sipTrunk.copyWith(enabled: enabled),
+      ),
     );
   }
 
@@ -245,6 +330,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
       itemCount: _state.messages.length,
       itemBuilder: (_, i) {
         final msg = _state.messages[i];
+        final otp = msg.resolvedOtpCode;
         return Card(
           color: const Color(0xFF171C26),
           margin: const EdgeInsets.only(bottom: 10),
@@ -252,6 +338,20 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             title: Row(
               children: [
                 Expanded(child: Text(msg.sender)),
+                if (msg.isDeduplicated) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.blueAccent.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'Deduped ×${msg.dedupCount}',
+                      style: const TextStyle(fontSize: 11, color: Colors.lightBlueAccent),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 Text(
                   'SIM ${msg.simSlot + 1} · ${msg.timestampLabel}',
                   style: const TextStyle(fontSize: 12, color: Colors.white54),
@@ -266,15 +366,16 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    if (msg.otpCode != null)
+                    if (otp != null)
                       ActionChip(
                         avatar: const Icon(Icons.copy, size: 16),
-                        label: Text('Copy OTP: ${msg.otpCode}'),
+                        label: Text('Copy OTP: $otp'),
                         onPressed: () {
-                          Clipboard.setData(ClipboardData(text: msg.otpCode!));
+                          Clipboard.setData(ClipboardData(text: otp));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Copied OTP ${msg.otpCode}')),
+                            SnackBar(content: Text('Copied OTP $otp')),
                           );
                         },
                       ),
@@ -379,6 +480,11 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
   }
 
   Widget _buildLinkTab() {
+    final voWifi = _state.voWifiStatus;
+    final activeMeshCount = _state.meshNodes.where((n) => n.active).length;
+    final enabledEsimCount = _state.esimProfiles.where((e) => e.enabled).length;
+    final sipTrunk = _state.sipTrunk;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -417,6 +523,192 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             leading: const Icon(Icons.router_outlined),
             title: const Text('SIP Domain'),
             subtitle: Text(_state.sipDomain),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.wifi_calling_3_outlined),
+            title: const Text('VoWLAN / Tailscale Pairing'),
+            subtitle: Text(
+              voWifi.registered
+                  ? '${voWifi.ipv4}:${voWifi.port}${voWifi.tailscaleEnabled ? ' · Tailscale' : ''}'
+                  : 'Manual pairing ready',
+            ),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              TextField(
+                controller: _ipv4Controller,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Peer IPv4 (LAN or Tailscale)',
+                  hintText: '100.64.12.8',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _portController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Port',
+                        hintText: '5060',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _pairingCodeController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      decoration: const InputDecoration(
+                        labelText: '6-digit Code',
+                        hintText: '482910',
+                        counterText: '',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('Tailscale Mesh IP'),
+                      value: voWifi.tailscaleEnabled,
+                      onChanged: (val) => setState(
+                        () => _state = _state.copyWith(
+                          voWifiStatus: voWifi.copyWith(tailscaleEnabled: val),
+                        ),
+                      ),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _applyVoWifiPairing,
+                    icon: const Icon(Icons.link, size: 18),
+                    label: const Text('Pair'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.hub_outlined),
+            title: const Text('Multi-node Mesh / Relay'),
+            subtitle: Text(
+              '${_state.meshNodes.length} nodes · $activeMeshCount active (Madoka)',
+            ),
+            children: _state.meshNodes.map((node) {
+              return ListTile(
+                dense: true,
+                leading: Icon(
+                  node.active ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: node.active ? Colors.greenAccent : Colors.white54,
+                ),
+                title: Text(node.label),
+                subtitle: Text(node.url),
+                trailing: Text(
+                  '${node.latencyMs} ms',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: node.latencyMs < 80 ? Colors.greenAccent : Colors.amberAccent,
+                  ),
+                ),
+                onTap: () => _selectMeshNode(node.id),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.sim_card_outlined),
+            title: const Text('eSIM / Debian / OpenWrt (lpac)'),
+            subtitle: Text(
+              'lpac ${_state.lpacAvailable ? 'ready' : 'unavailable'} · $enabledEsimCount/${_state.esimProfiles.length} active',
+            ),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    Chip(
+                      avatar: Icon(
+                        _state.lpacAvailable ? Icons.check_circle_outline : Icons.error_outline,
+                        size: 16,
+                        color: _state.lpacAvailable ? Colors.greenAccent : Colors.orangeAccent,
+                      ),
+                      label: Text(_state.lpacAvailable ? 'lpac: online' : 'lpac: offline'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'SimAdmin-Enhance profile management',
+                        style: TextStyle(fontSize: 12, color: Colors.white54),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ..._state.esimProfiles.map((profile) {
+                final shortIccid = profile.iccid.length > 8
+                    ? '…${profile.iccid.substring(profile.iccid.length - 8)}'
+                    : profile.iccid;
+                return SwitchListTile(
+                  dense: true,
+                  title: Text('${profile.nickname} ($shortIccid)'),
+                  subtitle: Text(profile.provider),
+                  value: profile.enabled,
+                  onChanged: (val) => _toggleEsimProfile(profile.iccid, val),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.dns_outlined),
+            title: const Text('SIP Trunk Summary'),
+            subtitle: Text(
+              sipTrunk.enabled
+                  ? '${sipTrunk.user}@${sipTrunk.server}'
+                  : 'Disabled · ${sipTrunk.server}',
+            ),
+            children: [
+              SwitchListTile(
+                dense: true,
+                title: const Text('Enable SIP Trunk'),
+                subtitle: Text('Server: ${sipTrunk.server} · User: ${sipTrunk.user}'),
+                value: sipTrunk.enabled,
+                onChanged: _toggleSipTrunk,
+              ),
+            ],
           ),
         ),
       ],

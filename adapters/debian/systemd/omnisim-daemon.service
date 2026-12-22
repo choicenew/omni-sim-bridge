@@ -1,0 +1,30 @@
+[Unit]
+Description=OmniSIM Bridge Daemon (Debian EC20 / OpenStick MSM8916)
+Documentation=https://github.com/choicenew/omni-sim-bridge
+After=network-online.target ModemManager.service
+Wants=network-online.target ModemManager.service
+
+[Service]
+Type=simple
+User=omnisim
+Group=dialout
+EnvironmentFile=-/etc/default/omnisim-daemon
+ExecStartPre=/usr/local/bin/omnisim-daemon --self-test --mode ${OMNISIM_MODE}
+ExecStart=/usr/local/bin/omnisim-daemon --mode ${OMNISIM_MODE}
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3s
+WatchdogSec=30s
+
+# Hardening suitable for embedded modem gateways
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/omnisim /run/omnisim
+RuntimeDirectory=omnisim
+StateDirectory=omnisim
+SupplementaryGroups=dialout netdev
+
+[Install]
+WantedBy=multi-user.target

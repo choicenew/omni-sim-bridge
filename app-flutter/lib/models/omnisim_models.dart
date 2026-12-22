@@ -59,6 +59,67 @@ class CallRecord {
   final bool isIncoming;
 }
 
+/// Extracts a 4-to-8-digit OTP / verification code from SMS text.
+///
+/// Supports English (`code`, `otp`, `pin`, `verification`), Chinese (`验证码`,
+/// `校验码`, `动态码`), and Persian (`کد`, `کد تایید`, `رمز`), including Persian
+/// (`۰-۹`) and Arabic-Indic (`٠-٩`) digits.
+String? extractOtpCode(String body) {
+  if (body.isEmpty) return null;
+
+  final normalized = _normalizeDigits(body);
+
+  // Keyword-adjacent code (preferred to avoid matching dates/amounts/phones).
+  final keywordPatterns = <RegExp>[
+    // English: "code is 482910", "OTP: 123456", "PIN - 9876"
+    RegExp(
+      r'(?:verification\s*code|security\s*code|passcode|one[- ]time\s*(?:code|password)|otp|code|pin)\s*(?:is|[:：=\-#])?\s*([0-9]{4,8})\b',
+      caseSensitive: false,
+    ),
+    // English reversed: "482910 is your verification code"
+    RegExp(
+      r'\b([0-9]{4,8})\s+is\s+(?:your\s+)?(?:verification\s*code|security\s*code|passcode|one[- ]time\s*(?:code|password)|otp|code|pin)\b',
+      caseSensitive: false,
+    ),
+    // Chinese: "您的验证码为123456", "验证码：884210", "校验码 5512"
+    RegExp(
+      r'(?:验证码|校验码|动态码|动态密码|确认码)[^0-9]{0,12}([0-9]{4,8})(?![0-9])',
+    ),
+    // Persian: "کد تایید: ۱۲۳۴۵۶", "کد ورود 654321", "رمز یکبار مصرف: 4321"
+    RegExp(
+      r'(?:کد\s*تایید|کد\s*ورود|رمز\s*یکبار\s*مصرف|کد|رمز)[^0-9]{0,12}([0-9]{4,8})(?![0-9])',
+    ),
+  ];
+
+  for (final pattern in keywordPatterns) {
+    final match = pattern.firstMatch(normalized);
+    if (match != null) {
+      final candidate = match.group(1);
+      if (candidate != null && candidate.length >= 4 && candidate.length <= 8) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
+String _normalizeDigits(String input) {
+  final buffer = StringBuffer();
+  for (final rune in input.runes) {
+    // Persian digits ۰-۹ (U+06F0..U+06F9)
+    if (rune >= 0x06F0 && rune <= 0x06F9) {
+      buffer.writeCharCode(0x30 + (rune - 0x06F0));
+    } else if (rune >= 0x0660 && rune <= 0x0669) {
+      // Arabic-Indic digits ٠-٩ (U+0660..U+0669)
+      buffer.writeCharCode(0x30 + (rune - 0x0660));
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  return buffer.toString();
+}
+
 /// SMS message item displayed in the Messages tab.
 class SmsMessage {
   const SmsMessage({
@@ -69,6 +130,8 @@ class SmsMessage {
     required this.simSlot,
     required this.transport,
     this.otpCode,
+    this.dedupCount = 1,
+    this.dedupNodes = const <String>[],
   });
 
   final String id;
@@ -78,6 +141,14 @@ class SmsMessage {
   final int simSlot;
   final TransportKind transport;
   final String? otpCode;
+  final int dedupCount;
+  final List<String> dedupNodes;
+
+  /// Explicit OTP code if provided, otherwise dynamically extracted from [body].
+  String? get resolvedOtpCode => otpCode ?? extractOtpCode(body);
+
+  /// True when the same message envelope was deduplicated across multiple nodes.
+  bool get isDeduplicated => dedupCount > 1;
 }
 
 /// Contact entry displayed in the Contacts tab.
@@ -95,6 +166,134 @@ class ContactItem {
   final int preferredSim;
 }
 
+/// VoWLAN / Tailscale direct pairing and registration status.
+class VoWifiStatus {
+  const VoWifiStatus({
+    required this.available,
+    required this.registered,
+    required this.tailscaleEnabled,
+    required this.ipv4,
+    required this.port,
+    required this.pairingCode,
+    this.carrierLabel = '',
+  });
+
+  final bool available;
+  final bool registered;
+  final bool tailscaleEnabled;
+  final String ipv4;
+  final int port;
+  final String pairingCode;
+  final String carrierLabel;
+
+  VoWifiStatus copyWith({
+    bool? available,
+    bool? registered,
+    bool? tailscaleEnabled,
+    String? ipv4,
+    int? port,
+    String? pairingCode,
+    String? carrierLabel,
+  }) {
+    return VoWifiStatus(
+      available: available ?? this.available,
+      registered: registered ?? this.registered,
+      tailscaleEnabled: tailscaleEnabled ?? this.tailscaleEnabled,
+      ipv4: ipv4 ?? this.ipv4,
+      port: port ?? this.port,
+      pairingCode: pairingCode ?? this.pairingCode,
+      carrierLabel: carrierLabel ?? this.carrierLabel,
+    );
+  }
+}
+
+/// eSIM / programmable SIM profile managed via `lpac` (SimAdmin-Enhance concept).
+class EsimProfileItem {
+  const EsimProfileItem({
+    required this.iccid,
+    required this.nickname,
+    required this.provider,
+    required this.enabled,
+  });
+
+  final String iccid;
+  final String nickname;
+  final String provider;
+  final bool enabled;
+
+  EsimProfileItem copyWith({
+    String? iccid,
+    String? nickname,
+    String? provider,
+    bool? enabled,
+  }) {
+    return EsimProfileItem(
+      iccid: iccid ?? this.iccid,
+      nickname: nickname ?? this.nickname,
+      provider: provider ?? this.provider,
+      enabled: enabled ?? this.enabled,
+    );
+  }
+}
+
+/// Relay / multi-node mesh endpoint descriptor (Madoka concept).
+class MeshNodeItem {
+  const MeshNodeItem({
+    required this.id,
+    required this.label,
+    required this.url,
+    required this.latencyMs,
+    required this.active,
+  });
+
+  final String id;
+  final String label;
+  final String url;
+  final int latencyMs;
+  final bool active;
+
+  MeshNodeItem copyWith({
+    String? id,
+    String? label,
+    String? url,
+    int? latencyMs,
+    bool? active,
+  }) {
+    return MeshNodeItem(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      url: url ?? this.url,
+      latencyMs: latencyMs ?? this.latencyMs,
+      active: active ?? this.active,
+    );
+  }
+}
+
+/// SIP trunk summary configuration for PBX / Debian / OpenWrt bridge nodes.
+class SipTrunkConfig {
+  const SipTrunkConfig({
+    required this.server,
+    required this.user,
+    required this.enabled,
+  });
+
+  final String server;
+  final String user;
+  final bool enabled;
+
+  SipTrunkConfig copyWith({
+    String? server,
+    String? user,
+    bool? enabled,
+  }) {
+    return SipTrunkConfig(
+      server: server ?? this.server,
+      user: user ?? this.user,
+      enabled: enabled ?? this.enabled,
+    );
+  }
+}
+
 /// Top-level immutable UI state for the OmniSIM Bridge client.
 class OmniSimBridgeState {
   const OmniSimBridgeState({
@@ -108,6 +307,22 @@ class OmniSimBridgeState {
     required this.recents,
     required this.messages,
     required this.contacts,
+    this.voWifiStatus = const VoWifiStatus(
+      available: false,
+      registered: false,
+      tailscaleEnabled: false,
+      ipv4: '',
+      port: 0,
+      pairingCode: '',
+    ),
+    this.lpacAvailable = false,
+    this.esimProfiles = const <EsimProfileItem>[],
+    this.meshNodes = const <MeshNodeItem>[],
+    this.sipTrunk = const SipTrunkConfig(
+      server: '',
+      user: '',
+      enabled: false,
+    ),
   });
 
   final bool isConnected;
@@ -120,6 +335,11 @@ class OmniSimBridgeState {
   final List<CallRecord> recents;
   final List<SmsMessage> messages;
   final List<ContactItem> contacts;
+  final VoWifiStatus voWifiStatus;
+  final bool lpacAvailable;
+  final List<EsimProfileItem> esimProfiles;
+  final List<MeshNodeItem> meshNodes;
+  final SipTrunkConfig sipTrunk;
 
   OmniSimBridgeState copyWith({
     bool? isConnected,
@@ -128,6 +348,11 @@ class OmniSimBridgeState {
     bool? pinningEnabled,
     String? relayEndpoint,
     String? sipDomain,
+    VoWifiStatus? voWifiStatus,
+    bool? lpacAvailable,
+    List<EsimProfileItem>? esimProfiles,
+    List<MeshNodeItem>? meshNodes,
+    SipTrunkConfig? sipTrunk,
   }) {
     return OmniSimBridgeState(
       isConnected: isConnected ?? this.isConnected,
@@ -140,6 +365,11 @@ class OmniSimBridgeState {
       recents: recents,
       messages: messages,
       contacts: contacts,
+      voWifiStatus: voWifiStatus ?? this.voWifiStatus,
+      lpacAvailable: lpacAvailable ?? this.lpacAvailable,
+      esimProfiles: esimProfiles ?? this.esimProfiles,
+      meshNodes: meshNodes ?? this.meshNodes,
+      sipTrunk: sipTrunk ?? this.sipTrunk,
     );
   }
 
@@ -151,6 +381,51 @@ class OmniSimBridgeState {
       pinningEnabled: true,
       relayEndpoint: 'https://relay.omnisim.example/v1',
       sipDomain: 'pbx.local',
+      voWifiStatus: VoWifiStatus(
+        available: true,
+        registered: true,
+        tailscaleEnabled: true,
+        ipv4: '100.64.12.8',
+        port: 5060,
+        pairingCode: '482910',
+        carrierLabel: 'Carrier A · VoWiFi',
+      ),
+      lpacAvailable: true,
+      esimProfiles: [
+        EsimProfileItem(
+          iccid: '89014103211118510720',
+          nickname: 'Travel US',
+          provider: 'OpenEUICC · EC20',
+          enabled: true,
+        ),
+        EsimProfileItem(
+          iccid: '89860089162044510991',
+          nickname: 'Backup CN',
+          provider: 'lpac · OpenWrt',
+          enabled: false,
+        ),
+      ],
+      meshNodes: [
+        MeshNodeItem(
+          id: 'node-us',
+          label: 'Home Debian (EC20)',
+          url: 'https://relay-us.omnisim.example/v1',
+          latencyMs: 38,
+          active: true,
+        ),
+        MeshNodeItem(
+          id: 'node-jp',
+          label: 'Edge OpenWrt (Tokyo)',
+          url: 'https://relay-jp.omnisim.example/v1',
+          latencyMs: 112,
+          active: false,
+        ),
+      ],
+      sipTrunk: SipTrunkConfig(
+        server: 'sip.pbx.local:5061',
+        user: '1001',
+        enabled: true,
+      ),
       simSlots: [
         SimSlot(index: 0, label: 'SIM 1', carrier: 'Carrier A', number: '+1 555 010 0001'),
         SimSlot(index: 1, label: 'SIM 2', carrier: 'Carrier B', number: '+1 555 010 0002'),
@@ -186,10 +461,19 @@ class OmniSimBridgeState {
           timestampLabel: '11:05 AM',
           simSlot: 0,
           transport: TransportKind.ble,
-          otpCode: '482910',
+          dedupCount: 2,
+          dedupNodes: <String>['node-us', 'node-jp'],
         ),
         SmsMessage(
           id: 'm2',
+          sender: 'Cloud Auth',
+          body: '您的验证码为 739204，5分钟内有效。',
+          timestampLabel: '10:18 AM',
+          simSlot: 1,
+          transport: TransportKind.relay,
+        ),
+        SmsMessage(
+          id: 'm3',
           sender: 'Alice Chen',
           body: 'Are we still on for the call at 3 PM?',
           timestampLabel: '9:14 AM',

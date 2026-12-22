@@ -1,0 +1,9 @@
+[package]
+name = "omnisim-daemon"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-dependency CLI daemon adapter for OmniSIM Bridge on Debian/OpenStick/OpenWrt"
+
+[dependencies]
+omnisim-core = { path = "../../../shared-core/crates/omnisim-core" }

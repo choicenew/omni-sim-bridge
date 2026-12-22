@@ -1,5 +1,6 @@
 // MIT License — Copyright (c) 2026 OmniSIM Contributors
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:omnisim_bridge/main.dart';
@@ -69,10 +70,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(spy.dialedNumbers, contains('123@0:vowlan'));
 
-    // Switch to Messages tab and send quick reply
+    // Switch to Messages tab and verify OTP chips + multi-node dedup badge
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
     expect(find.text('Copy OTP: 482910'), findsOneWidget);
+    expect(find.text('Copy OTP: 739204'), findsOneWidget);
+    expect(find.text('Deduped ×2'), findsOneWidget);
     await tester.tap(find.text('Reply OK').first);
     await tester.pumpAndSettle();
     expect(spy.sentSms, contains('Bank Auth:OK'));
@@ -87,10 +90,120 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Alice Chen'), findsOneWidget);
 
-    // Switch to Link tab
+    // Switch to Link tab and verify new reference capability cards
     await tester.tap(find.text('Link'));
     await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.text('Strict Transport Pinning')))
+        .clearSnackBars();
+    await tester.pumpAndSettle();
     expect(find.text('Strict Transport Pinning'), findsOneWidget);
+    expect(find.text('VoWLAN / Tailscale Pairing'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
+    expect(find.text('Multi-node Mesh / Relay'), findsOneWidget);
+    expect(find.text('eSIM / Debian / OpenWrt (lpac)'), findsOneWidget);
+    expect(find.text('SIP Trunk Summary'), findsOneWidget);
+
+    // Expand Multi-node Mesh / Relay card and verify node switching
+    await tester.scrollUntilVisible(find.text('Multi-node Mesh / Relay'), -200);
+    await tester.ensureVisible(find.text('Multi-node Mesh / Relay'));
+    await tester.tap(find.text('Multi-node Mesh / Relay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home Debian (EC20)'), findsOneWidget);
+    expect(find.text('Edge OpenWrt (Tokyo)'), findsOneWidget);
+    await tester.tap(find.text('Edge OpenWrt (Tokyo)'));
+    await tester.pumpAndSettle();
+    expect(find.text('https://relay-jp.omnisim.example/v1'), findsWidgets);
+
+    // Expand eSIM / Debian / OpenWrt (lpac) card
+    await tester.scrollUntilVisible(find.text('eSIM / Debian / OpenWrt (lpac)'), 200);
+    await tester.ensureVisible(find.text('eSIM / Debian / OpenWrt (lpac)'));
+    await tester.tap(find.text('eSIM / Debian / OpenWrt (lpac)'));
+    await tester.pumpAndSettle();
+    expect(find.text('lpac: online'), findsOneWidget);
+    expect(find.textContaining('Travel US'), findsOneWidget);
+
+    // Expand SIP Trunk Summary card
+    await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
+    await tester.ensureVisible(find.text('SIP Trunk Summary'));
+    await tester.tap(find.text('SIP Trunk Summary'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enable SIP Trunk'), findsOneWidget);
+  });
+
+  test('extractOtpCode supports English, Chinese, and Persian messages', () {
+    // English
+    expect(
+      extractOtpCode('Your one-time verification code is 482910. Expires in 5 minutes.'),
+      '482910',
+    );
+    expect(extractOtpCode('OTP: 123456 for login'), '123456');
+    expect(extractOtpCode('7742 is your verification code.'), '7742');
+
+    // Chinese
+    expect(extractOtpCode('您的验证码为739204，5分钟内有效。'), '739204');
+    expect(extractOtpCode('【OmniSIM】验证码：884210，请勿泄露'), '884210');
+    expect(extractOtpCode('校验码 5512 用于绑定设备'), '5512');
+
+    // Persian (ASCII & Persian digits)
+    expect(extractOtpCode('کد تایید شما: 654321'), '654321');
+    expect(extractOtpCode('کد ورود شما ۱۲۳۴۵۶ است'), '123456');
+    expect(extractOtpCode('رمز یکبار مصرف: ۴۳۲۱'), '4321');
+
+    // Non-OTP
+    expect(extractOtpCode('Are we still on for the call at 3 PM?'), isNull);
+    expect(extractOtpCode(''), isNull);
+  });
+
+  test('New OmniSIM models support immutable updates and defaults', () {
+    const voWifi = VoWifiStatus(
+      available: true,
+      registered: false,
+      tailscaleEnabled: true,
+      ipv4: '100.64.0.10',
+      port: 5060,
+      pairingCode: '123456',
+    );
+    final voWifiUpdated = voWifi.copyWith(registered: true, port: 5061);
+    expect(voWifiUpdated.registered, isTrue);
+    expect(voWifiUpdated.port, 5061);
+    expect(voWifiUpdated.ipv4, '100.64.0.10');
+
+    const esim = EsimProfileItem(
+      iccid: '89014103211118510720',
+      nickname: 'Primary',
+      provider: 'lpac',
+      enabled: false,
+    );
+    expect(esim.copyWith(enabled: true).enabled, isTrue);
+
+    const node = MeshNodeItem(
+      id: 'n1',
+      label: 'Relay A',
+      url: 'https://a.example',
+      latencyMs: 42,
+      active: false,
+    );
+    expect(node.copyWith(active: true, latencyMs: 25).latencyMs, 25);
+
+    const trunk = SipTrunkConfig(
+      server: 'sip.local:5061',
+      user: '1001',
+      enabled: true,
+    );
+    expect(trunk.copyWith(enabled: false).enabled, isFalse);
+
+    const msg = SmsMessage(
+      id: 'm-fa',
+      sender: 'Bank',
+      body: 'کد تایید: ۹۸۷۶۵۴',
+      timestampLabel: 'Now',
+      simSlot: 0,
+      transport: TransportKind.relay,
+      dedupCount: 3,
+      dedupNodes: <String>['n1', 'n2', 'n3'],
+    );
+    expect(msg.resolvedOtpCode, '987654');
+    expect(msg.isDeduplicated, isTrue);
   });
 
   test('Rust core bridge mirror enforces backoff and call pinning', () {
