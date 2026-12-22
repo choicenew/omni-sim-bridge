@@ -5,6 +5,10 @@
 //! custom WebUI endpoint) without hardcoding third-party binaries or leaking
 //! bearer secrets in logs.
 
+pub mod http;
+
+pub use http::{execute_vpn_request, parse_http_target, VpnHttpResponse};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VpnBackend {
     ClashMihomo,

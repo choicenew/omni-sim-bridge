@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-vowifi"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-OmniSIM-Noncommercial"
+description = "VoWiFi ePDG FQDN, RFC 7296 IKEv2 header codec, EAP-AKA state machine, and VoHive multi-modem gateway models"
+
+[dependencies]
