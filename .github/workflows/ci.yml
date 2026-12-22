@@ -110,3 +110,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and test Swift package
         run: swift test
+
+  rust-macos:
+    name: Rust Core (macOS)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: shared-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test and build Rust workspace on macOS
+        run: cargo test --workspace && cargo build --workspace
+
+  rust-windows:
+    name: Rust Core (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: shared-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test and build Rust workspace on Windows
+        run: cargo test --workspace && cargo build --workspace
