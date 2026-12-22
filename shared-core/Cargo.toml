@@ -8,4 +8,5 @@ members = [
     "crates/omnisim-modem",
     "crates/omnisim-sip-server",
     "crates/omnisim-esim",
+    "crates/omnisim-vpn",
 ]

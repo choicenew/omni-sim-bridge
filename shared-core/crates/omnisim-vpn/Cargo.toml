@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-vpn"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-OmniSIM-Noncommercial"
+description = "Device VPN WebUI and controller adapter (Clash/mihomo, V2Ray/Xray/v2rayA, custom WebUI) for OmniSIM Bridge"
+
+[dependencies]

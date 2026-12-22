@@ -35,3 +35,7 @@ version = "0.1.0"
 [[package]]
 name = "omnisim-vowlan"
 version = "0.1.0"
+
+[[package]]
+name = "omnisim-vpn"
+version = "0.1.0"
