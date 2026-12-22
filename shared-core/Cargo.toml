@@ -2,4 +2,5 @@
 resolver = "2"
 members = [
     "crates/omnisim-core",
+    "crates/omnisim-ffi",
 ]

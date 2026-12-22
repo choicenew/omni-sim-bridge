@@ -1,0 +1,12 @@
+[package]
+name = "omnisim-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "C-ABI FFI wrapper over omnisim-core for Flutter/Dart, Android, and iOS"
+
+[lib]
+crate-type = ["cdylib", "rlib", "staticlib"]
+
+[dependencies]
+omnisim-core = { path = "../omnisim-core" }

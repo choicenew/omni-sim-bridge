@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'models/omnisim_models.dart';
+import 'services/omnisim_platform.dart';
 
 void main() {
   runApp(const OmniSimApp());
 }
 
 class OmniSimApp extends StatelessWidget {
-  const OmniSimApp({super.key});
+  const OmniSimApp({super.key, this.platform});
+
+  final OmniSimPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
@@ -26,23 +29,32 @@ class OmniSimApp extends StatelessWidget {
         colorScheme: scheme,
         scaffoldBackgroundColor: const Color(0xFF0E1116),
       ),
-      home: const OmniSimHomeScreen(),
+      home: OmniSimHomeScreen(platform: platform),
     );
   }
 }
 
 class OmniSimHomeScreen extends StatefulWidget {
-  const OmniSimHomeScreen({super.key});
+  const OmniSimHomeScreen({super.key, this.platform});
+
+  final OmniSimPlatform? platform;
 
   @override
   State<OmniSimHomeScreen> createState() => _OmniSimHomeScreenState();
 }
 
 class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
+  late final OmniSimPlatform _platform;
   int _selectedIndex = 0;
   String _dialBuffer = '';
   String _contactQuery = '';
   OmniSimBridgeState _state = OmniSimBridgeState.demo();
+
+  @override
+  void initState() {
+    super.initState();
+    _platform = widget.platform ?? MockOmniSimPlatform();
+  }
 
   void _appendDigit(String digit) {
     setState(() => _dialBuffer += digit);
@@ -53,14 +65,38 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     setState(() => _dialBuffer = _dialBuffer.substring(0, _dialBuffer.length - 1));
   }
 
-  void _placeCall(String number) {
+  Future<void> _placeCall(String number) async {
     if (number.isEmpty) return;
+    await _platform.dial(
+      number: number,
+      simSlot: _state.activeSim,
+      transport: _state.activeTransport,
+    );
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           'Dialing $number via SIM ${_state.activeSim + 1} (${_state.activeTransport.label})',
         ),
       ),
+    );
+  }
+
+  Future<void> _switchTransport(TransportKind transport) async {
+    setState(() => _state = _state.copyWith(activeTransport: transport));
+    await _platform.setTransport(transport: transport);
+  }
+
+  Future<void> _sendQuickSms(String to, String body) async {
+    await _platform.sendSms(
+      to: to,
+      body: body,
+      simSlot: _state.activeSim,
+      transport: _state.activeTransport,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('SMS queued to $to')),
     );
   }
 
@@ -135,9 +171,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
               return ChoiceChip(
                 label: Text(t.label),
                 selected: _state.activeTransport == t,
-                onSelected: (_) {
-                  setState(() => _state = _state.copyWith(activeTransport: t));
-                },
+                onSelected: (_) => _switchTransport(t),
               );
             }).toList(),
           ),
@@ -229,19 +263,28 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
               children: [
                 const SizedBox(height: 4),
                 Text(msg.body),
-                if (msg.otpCode != null) ...[
-                  const SizedBox(height: 8),
-                  ActionChip(
-                    avatar: const Icon(Icons.copy, size: 16),
-                    label: Text('Copy OTP: ${msg.otpCode}'),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: msg.otpCode!));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Copied OTP ${msg.otpCode}')),
-                      );
-                    },
-                  ),
-                ],
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    if (msg.otpCode != null)
+                      ActionChip(
+                        avatar: const Icon(Icons.copy, size: 16),
+                        label: Text('Copy OTP: ${msg.otpCode}'),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: msg.otpCode!));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Copied OTP ${msg.otpCode}')),
+                          );
+                        },
+                      ),
+                    ActionChip(
+                      avatar: const Icon(Icons.reply, size: 16),
+                      label: const Text('Reply OK'),
+                      onPressed: () => _sendQuickSms(msg.sender, 'OK'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -271,7 +314,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.redAccent.withOpacity(0.2),
+                      color: Colors.redAccent.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Text(

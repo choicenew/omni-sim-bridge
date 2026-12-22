@@ -2,7 +2,7 @@
 
 **Unified, MIT-licensed cross-device SIM bridge for Android and iOS — combining the real runnable Tether (v1.3.8) Android/iOS apps with VoWLAN/Tailscale, Cloudflare Relay + PushKit, and standard SIP gateways.**
 
-[中文说明](#-中文说明) · [Build & Install](docs/BUILD_AND_INSTALL.md) · [Integration](docs/INTEGRATION.md) · [SIP Guide](docs/SIP.md) · [Compatibility](docs/COMPATIBILITY.md) · [Protocol](protocol/PROTOCOL.md)
+[中文说明](#-中文说明) · [Architecture](docs/ARCHITECTURE.md) · [Modular Contract](protocol/MODULAR_CONTRACT.md) · [Build & Install](docs/BUILD_AND_INSTALL.md) · [Integration](docs/INTEGRATION.md) · [SIP Guide](docs/SIP.md) · [Compatibility](docs/COMPATIBILITY.md) · [Protocol](protocol/PROTOCOL.md)
 
 ---
 
@@ -38,7 +38,7 @@ iPhone / iPad / Apple Watch / SIP Phone / PBX
 | Path | Description |
 | --- | --- |
 | `android/` | Runnable Tether Android Gradle project (`app`, `client`, `core`, `core-android`, `helper`) |
-| `ios/` | Runnable Tether iOS Xcode project (`Tether.xcodeproj`, `Tether`, `TetherCore`, tests) |
+| `ios/` | Runnable Tether iOS Xcode project (`Tether.xcodeproj`, native CallKit in `Tether/Calls/CallController.swift`, `Tether/Audio/CallAudio.swift`, `Tether/App/CallIntents.swift`, `TetherCore`, tests) |
 | `tools/` | Upstream helper scripts & utilities |
 | `Package.swift` | Root Swift Package manifest |
 | `TETHER_VERSION` | Integrated Tether version (`1.3.8`) |

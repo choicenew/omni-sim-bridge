@@ -38,8 +38,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Run cargo test
-        run: cargo test --workspace
+      - name: Run cargo test and build
+        run: cargo test --workspace && cargo build --workspace
+
+  flutter-ui:
+    name: Flutter UI Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Run flutter test
+        run: flutter test
 
   android-app:
     name: Android Gradle Build
