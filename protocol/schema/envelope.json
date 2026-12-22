@@ -25,6 +25,8 @@
         "ussd.request",
         "ussd.response",
         "switch.set",
+        "wifi.sync",
+        "hotspot.set_password",
         "ping",
         "pong"
       ]

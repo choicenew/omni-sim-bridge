@@ -4,6 +4,7 @@
 pub mod endpoint;
 pub mod framing;
 pub mod hmac;
+pub mod wifi_sync;
 
 pub use endpoint::{
     validate_pairing_code, ConfigError, EndpointMode, VoWlanEndpointConfig, PAIRING_CODE_LEN,
@@ -14,6 +15,10 @@ pub use framing::{
     FLAG_HMAC_PRESENT, FRAME_MAGIC, FRAME_VERSION, HEADER_LEN, HMAC_TAG_LEN,
 };
 pub use hmac::{constant_time_eq, hmac_sha256, sha256, to_hex, verify_hmac_sha256, Sha256};
+pub use wifi_sync::{
+    validate_ssid, validate_wifi_password, HotspotBand, HotspotConfig, WifiCredential,
+    WifiSecurity, WifiSyncError,
+};
 
 #[cfg(test)]
 mod tests {
