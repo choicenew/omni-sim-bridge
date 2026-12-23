@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'models/omnisim_models.dart';
+import 'services/http_omnisim_platform.dart';
 import 'services/omnisim_platform.dart';
 
 void main() {
@@ -53,6 +54,9 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
   late final TextEditingController _portController;
   late final TextEditingController _pairingCodeController;
   late final TextEditingController _pairingLinkController;
+  late final TextEditingController _daemonUrlController;
+  bool _daemonSyncing = false;
+  String _daemonStatus = 'Not synced';
 
   @override
   void initState() {
@@ -65,6 +69,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     _pairingCodeController =
         TextEditingController(text: _state.voWifiStatus.pairingCode);
     _pairingLinkController = TextEditingController();
+    _daemonUrlController = TextEditingController(text: 'http://127.0.0.1:8787');
   }
 
   @override
@@ -73,6 +78,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     _portController.dispose();
     _pairingCodeController.dispose();
     _pairingLinkController.dispose();
+    _daemonUrlController.dispose();
     super.dispose();
   }
 
@@ -118,6 +124,56 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('SMS queued to $to')),
     );
+  }
+
+  Future<void> _syncWithDaemon() async {
+    final url = _daemonUrlController.text.trim();
+    if (url.isEmpty) {
+      setState(() => _daemonStatus = 'Error: Enter a daemon URL');
+      return;
+    }
+    setState(() {
+      _daemonSyncing = true;
+      _daemonStatus = 'Connecting to $url...';
+    });
+
+    final client = HttpOmniSimPlatform(baseUrl: url);
+    try {
+      final health = await client.fetchHealth();
+      final remoteState = await client.fetchState();
+      if (!mounted) return;
+      final sipEnabled = remoteState['sip_enabled'] is bool
+          ? remoteState['sip_enabled']! as bool
+          : _state.sipEnabled;
+      final sipListen = remoteState['sip_listen'] is String
+          ? remoteState['sip_listen']! as String
+          : _state.localSipListenAddr;
+      final networkModeRaw = remoteState['network_mode']?.toString();
+      final networkMode = switch (networkModeRaw) {
+        'wifi' || 'wifi_only' => NetworkMode.wifiOnly,
+        'cellular' || 'cellular_only' => NetworkMode.cellularOnly,
+        'hotspot' || 'hotspot_lan' => NetworkMode.hotspotLan,
+        'auto' => NetworkMode.auto,
+        _ => _state.networkMode,
+      };
+      setState(() {
+        _daemonStatus = 'Connected · ${health['status'] ?? 'ok'}';
+        _state = _state.copyWith(
+          isConnected: true,
+          sipEnabled: sipEnabled,
+          localSipListenAddr: sipListen,
+          networkMode: networkMode,
+        );
+      });
+    } on OmniSimHttpException catch (e) {
+      if (!mounted) return;
+      setState(() => _daemonStatus = 'Error: ${e.message}');
+    } finally {
+      client.dispose();
+      if (mounted) {
+        setState(() => _daemonSyncing = false);
+      }
+    }
   }
 
   void _applyVoWifiPairing() {
@@ -703,6 +759,65 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             subtitle: Text(_state.isConnected ? 'Connected' : 'Disconnected'),
             value: _state.isConnected,
             onChanged: (val) => setState(() => _state = _state.copyWith(isConnected: val)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.dns_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Daemon Server Connection',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    Text(
+                      _daemonStatus,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _daemonStatus.startsWith('Connected')
+                            ? Colors.greenAccent
+                            : _daemonStatus.startsWith('Error')
+                                ? Colors.redAccent
+                                : Colors.white54,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey<String>('daemon-url-input'),
+                        controller: _daemonUrlController,
+                        decoration: const InputDecoration(
+                          labelText: 'Daemon HTTP URL',
+                          hintText: 'http://127.0.0.1:8787',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonalIcon(
+                      key: const ValueKey<String>('daemon-sync-btn'),
+                      onPressed: _daemonSyncing ? null : _syncWithDaemon,
+                      icon: const Icon(Icons.sync, size: 18),
+                      label: const Text('Connect / Sync'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 8),

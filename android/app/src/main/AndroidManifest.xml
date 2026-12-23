@@ -195,5 +195,15 @@
 
         <!-- The package installer's answer to an update session (needs the user, installed, or failed). -->
         <receiver android:name=".update.InstallReceiver" android:exported="false" />
+
+        <!-- OmniSIM notification forwarding and direct-reply listener. -->
+        <service
+            android:name=".notify.OmniNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

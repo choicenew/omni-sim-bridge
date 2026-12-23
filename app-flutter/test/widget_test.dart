@@ -115,6 +115,8 @@ void main() {
         .clearSnackBars();
     await tester.pumpAndSettle();
     expect(find.text('Strict Transport Pinning'), findsOneWidget);
+    expect(find.text('Daemon Server Connection'), findsOneWidget);
+    expect(find.text('Connect / Sync'), findsOneWidget);
     expect(find.text('Network Routing Control'), findsOneWidget);
 
     // Switch NetworkMode: Wi-Fi -> Cellular -> Hotspot
@@ -129,7 +131,13 @@ void main() {
     expect(find.text('Hotspot'), findsNWidgets(2));
 
     // Expand Local SIP & Multi-Device Ring card and verify home devices + optional toggle
+    await tester.scrollUntilVisible(
+      find.text('Local SIP & Multi-Device Ring'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.text('Local SIP & Multi-Device Ring'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Local SIP & Multi-Device Ring'));
     await tester.pumpAndSettle();
     expect(find.text('Living Room Desk'), findsOneWidget);

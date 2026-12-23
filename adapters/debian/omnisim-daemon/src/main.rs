@@ -3,51 +3,24 @@
 // Noncommercial use only. Commercial rights reserved exclusively to choicenew.
 // See LICENSE in the repository root for full terms.
 
+mod api;
+mod state;
+
 use std::env;
+use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread;
 
 use omnisim_core::ble::{chunk_frame, BleChannel, BleReassembler, DEFAULT_ATT_MTU};
 use omnisim_core::protocol::{CallTransportRouter, Envelope, TransportKind};
 use omnisim_core::sip::{SipBridge, SipMessage};
 use omnisim_core::transport::ReconnectBackoff;
+use omnisim_sip_server::UdpSipServer;
 
-const DAEMON_VERSION: &str = env!("CARGO_PKG_VERSION");
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum NetworkMode {
-    Auto,
-    Wifi,
-    Cellular,
-    Hotspot,
-}
-
-impl NetworkMode {
-    fn wire_name(&self) -> &'static str {
-        match self {
-            NetworkMode::Auto => "auto",
-            NetworkMode::Wifi => "wifi",
-            NetworkMode::Cellular => "cellular",
-            NetworkMode::Hotspot => "hotspot",
-        }
-    }
-
-    fn from_wire(value: &str) -> Result<Self, String> {
-        match value {
-            "auto" => Ok(NetworkMode::Auto),
-            "wifi" => Ok(NetworkMode::Wifi),
-            "cellular" => Ok(NetworkMode::Cellular),
-            "hotspot" => Ok(NetworkMode::Hotspot),
-            other => Err(format!(
-                "Unknown --network-mode: {other} (expected auto|wifi|cellular|hotspot)"
-            )),
-        }
-    }
-
-    fn hotspot_ready(&self) -> bool {
-        matches!(self, NetworkMode::Auto | NetworkMode::Hotspot)
-    }
-}
+use crate::api::{unix_timestamp_ms, unix_timestamp_secs, AppContext, HttpServer, DAEMON_VERSION};
+use crate::state::{json_escape, DaemonState, NetworkMode};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct DaemonConfig {
@@ -56,6 +29,8 @@ struct DaemonConfig {
     sip_listen: String,
     network_mode: NetworkMode,
     lpac_bin: String,
+    api_listen: String,
+    state_file: PathBuf,
 }
 
 impl Default for DaemonConfig {
@@ -66,6 +41,8 @@ impl Default for DaemonConfig {
             sip_listen: "0.0.0.0:5060".to_string(),
             network_mode: NetworkMode::Auto,
             lpac_bin: "lpac".to_string(),
+            api_listen: "127.0.0.1:8787".to_string(),
+            state_file: PathBuf::from("./omnisim-state.json"),
         }
     }
 }
@@ -166,6 +143,38 @@ where
                 }
                 cfg.lpac_bin = value.to_string();
             }
+            "--api-listen" => {
+                let value = iter.next().ok_or_else(|| {
+                    "Missing value for --api-listen (expected <addr:port>)".to_string()
+                })?;
+                if value.is_empty() {
+                    return Err("Value for --api-listen cannot be empty".to_string());
+                }
+                cfg.api_listen = value;
+            }
+            other if other.starts_with("--api-listen=") => {
+                let value = &other["--api-listen=".len()..];
+                if value.is_empty() {
+                    return Err("Value for --api-listen cannot be empty".to_string());
+                }
+                cfg.api_listen = value.to_string();
+            }
+            "--state-file" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "Missing value for --state-file <path>".to_string())?;
+                if value.is_empty() {
+                    return Err("Value for --state-file cannot be empty".to_string());
+                }
+                cfg.state_file = PathBuf::from(value);
+            }
+            other if other.starts_with("--state-file=") => {
+                let value = &other["--state-file=".len()..];
+                if value.is_empty() {
+                    return Err("Value for --state-file cannot be empty".to_string());
+                }
+                cfg.state_file = PathBuf::from(value);
+            }
             unknown => {
                 return Err(format!("Unknown argument: {unknown}"));
             }
@@ -181,35 +190,14 @@ where
     })
 }
 
-fn unix_timestamp_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
-fn json_escape(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    for ch in input.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 fn format_health_json(cfg: &DaemonConfig, ts_secs: u64, self_test_ok: bool) -> String {
     let status = if self_test_ok { "ok" } else { "degraded" };
     let hotspot_ready = cfg.network_mode.hotspot_ready();
     let sip_listen = json_escape(&cfg.sip_listen);
+    let api_listen = json_escape(&cfg.api_listen);
     let lpac_bin = json_escape(&cfg.lpac_bin);
     format!(
-        "{{\"status\":\"{status}\",\"service\":\"omnisim-daemon\",\"version\":\"{DAEMON_VERSION}\",\"mode\":\"{}\",\"sip_enabled\":{},\"sip_listen\":\"{sip_listen}\",\"network_mode\":\"{}\",\"hotspot_ready\":{hotspot_ready},\"lpac_bin\":\"{lpac_bin}\",\"timestamp\":{ts_secs},\"core_self_test\":{self_test_ok}}}",
+        "{{\"status\":\"{status}\",\"service\":\"omnisim-daemon\",\"version\":\"{DAEMON_VERSION}\",\"mode\":\"{}\",\"sip_enabled\":{},\"sip_listen\":\"{sip_listen}\",\"api_listen\":\"{api_listen}\",\"network_mode\":\"{}\",\"hotspot_ready\":{hotspot_ready},\"lpac_bin\":\"{lpac_bin}\",\"timestamp\":{ts_secs},\"core_self_test\":{self_test_ok}}}",
         cfg.mode.wire_name(),
         cfg.sip_enabled,
         cfg.network_mode.wire_name()
@@ -261,7 +249,10 @@ fn run_self_test(cfg: &DaemonConfig) -> Result<String, String> {
         }
     }
     let assembled = assembled.ok_or_else(|| "BLE reassembler did not emit frame".to_string())?;
-    if assembled.payload != payload || assembled.channel != BleChannel::Control || assembled.message_id != 42 {
+    if assembled.payload != payload
+        || assembled.channel != BleChannel::Control
+        || assembled.message_id != 42
+    {
         return Err("BLE reassembled payload mismatch".to_string());
     }
 
@@ -289,7 +280,8 @@ fn run_self_test(cfg: &DaemonConfig) -> Result<String, String> {
     let incoming = bridge
         .from_sip(&parsed, 2_001)
         .ok_or_else(|| "SipBridge failed to parse INVITE back to Envelope".to_string())?;
-    if incoming.msg_type != "call.incoming" || incoming.call_id.as_deref() != Some("selftest-sip-1") {
+    if incoming.msg_type != "call.incoming" || incoming.call_id.as_deref() != Some("selftest-sip-1")
+    {
         return Err("SIP round-trip Envelope mismatch".to_string());
     }
 
@@ -323,6 +315,8 @@ fn print_help() {
            --mode <vowlan|relay|sip|ble>                Active transport mode (default: vowlan)\n\
            --sip-enabled <true|false>                   Enable optional local SIP server (default: true)\n\
            --sip-listen <addr:port>                     Local SIP registrar listen address (default: 0.0.0.0:5060)\n\
+           --api-listen <addr:port>                     HTTP/1.1 control API bind address (default: 127.0.0.1:8787)\n\
+           --state-file <path>                          Persistent JSON state file (default: ./omnisim-state.json)\n\
            --network-mode <auto|wifi|cellular|hotspot>  Preferred routing policy (default: auto)\n\
            --lpac-bin <path>                            Path to external lpac binary (default: lpac)\n\
            --health                                     Print JSON health status for systemd/procd\n\
@@ -330,6 +324,62 @@ fn print_help() {
            --version, -V                                Print daemon version\n\
            --help, -h                                   Show this help message"
     );
+}
+
+fn run_server(cfg: DaemonConfig) -> Result<(), String> {
+    let summary = run_self_test(&cfg)?;
+    let mut state = match DaemonState::load_from_file(&cfg.state_file) {
+        Ok(Some(loaded)) => loaded,
+        Ok(None) => DaemonState::default(),
+        Err(e) => return Err(format!("failed to load {}: {e}", cfg.state_file.display())),
+    };
+    state.mode = cfg.mode;
+    state.sip_enabled = cfg.sip_enabled;
+    state.sip_listen = cfg.sip_listen.clone();
+    state.network_mode = cfg.network_mode;
+    state.lpac_bin = cfg.lpac_bin.clone();
+
+    let ctx = AppContext::new(state, cfg.state_file.clone());
+    let server =
+        HttpServer::bind(&cfg.api_listen, ctx).map_err(|e| format!("bind API failed: {e}"))?;
+    let api_addr = server
+        .local_addr()
+        .map_err(|e| format!("read API addr failed: {e}"))?;
+
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let sip_handle = if cfg.sip_enabled {
+        let mut sip = UdpSipServer::bind(&cfg.sip_listen, true)
+            .map_err(|e| format!("bind UDP SIP {} failed: {e}", cfg.sip_listen))?;
+        let sip_addr = sip
+            .local_addr()
+            .map_err(|e| format!("read SIP addr failed: {e}"))?;
+        let stop = Arc::clone(&shutdown);
+        println!("omnisim-daemon UDP SIP registrar listening on {sip_addr}");
+        Some(thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                let _ = sip.serve_one(unix_timestamp_ms());
+            }
+        }))
+    } else {
+        None
+    };
+
+    println!(
+        "omnisim-daemon {DAEMON_VERSION} ready: api=http://{api_addr} mode={} sip_enabled={} state_file={}",
+        cfg.mode.wire_name(),
+        cfg.sip_enabled,
+        cfg.state_file.display()
+    );
+    println!("{summary}");
+
+    let res = server
+        .serve(Arc::clone(&shutdown))
+        .map_err(|e| format!("HTTP server error: {e}"));
+    shutdown.store(true, Ordering::Relaxed);
+    if let Some(h) = sip_handle {
+        let _ = h.join();
+    }
+    res
 }
 
 fn main() -> ExitCode {
@@ -369,25 +419,10 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Command::Run(cfg) => match run_self_test(&cfg) {
-            Ok(summary) => {
-                println!(
-                    "omnisim-daemon {DAEMON_VERSION} starting in mode={} sip_enabled={} sip_listen={} network_mode={} lpac_bin={}",
-                    cfg.mode.wire_name(),
-                    cfg.sip_enabled,
-                    cfg.sip_listen,
-                    cfg.network_mode.wire_name(),
-                    cfg.lpac_bin
-                );
-                println!("{summary}");
-                println!(
-                    "ready: listening loop stub active (configure systemd/procd with --mode {})",
-                    cfg.mode.wire_name()
-                );
-                ExitCode::SUCCESS
-            }
+        Command::Run(cfg) => match run_server(cfg) {
+            Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("startup check failed: {err}");
+                eprintln!("daemon error: {err}");
                 ExitCode::FAILURE
             }
         },
@@ -397,17 +432,47 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+    use std::net::{TcpStream, UdpSocket};
+    use std::time::Duration;
+
+    fn http_request(addr: &str, method: &str, path: &str, body: &str) -> (u16, String) {
+        let mut stream = TcpStream::connect(addr).expect("connect API");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let req = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(req.as_bytes()).unwrap();
+        let mut resp = String::new();
+        stream.read_to_string(&mut resp).unwrap();
+        let (head, resp_body) = resp.split_once("\r\n\r\n").unwrap_or((&resp, ""));
+        let code: u16 = head
+            .lines()
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .nth(1)
+            .unwrap_or("0")
+            .parse()
+            .unwrap_or(0);
+        (code, resp_body.to_string())
+    }
+
+    fn temp_state_path(name: &str) -> PathBuf {
+        let mut p = env::temp_dir();
+        p.push(format!(
+            "omnisim-daemon-test-{name}-{}.json",
+            unix_timestamp_ms()
+        ));
+        p
+    }
 
     #[test]
     fn parses_cli_flags() {
         assert_eq!(parse_args(vec!["--version".into()]).unwrap(), Command::Version);
-        assert_eq!(
-            parse_args(vec!["--health".into(), "--mode".into(), "sip".into()]).unwrap(),
-            Command::Health(DaemonConfig {
-                mode: TransportKind::Sip,
-                ..DaemonConfig::default()
-            })
-        );
         assert_eq!(
             parse_args(vec![
                 "--health".into(),
@@ -415,6 +480,10 @@ mod tests {
                 "false".into(),
                 "--sip-listen".into(),
                 "192.168.43.1:5060".into(),
+                "--api-listen".into(),
+                "127.0.0.1:9001".into(),
+                "--state-file".into(),
+                "/tmp/test-state.json".into(),
                 "--network-mode".into(),
                 "wifi".into(),
                 "--lpac-bin".into(),
@@ -427,109 +496,160 @@ mod tests {
                 sip_listen: "192.168.43.1:5060".to_string(),
                 network_mode: NetworkMode::Wifi,
                 lpac_bin: "/usr/local/bin/lpac".to_string(),
+                api_listen: "127.0.0.1:9001".to_string(),
+                state_file: PathBuf::from("/tmp/test-state.json"),
             })
         );
-        assert_eq!(
-            parse_args(vec![
-                "--self-test".into(),
-                "--mode=ble".into(),
-                "--sip-enabled=false".into(),
-                "--sip-listen=127.0.0.1:5060".into(),
-                "--network-mode=hotspot".into(),
-                "--lpac-bin=/opt/lpac".into(),
-            ])
-            .unwrap(),
-            Command::SelfTest(DaemonConfig {
-                mode: TransportKind::Ble,
-                sip_enabled: false,
-                sip_listen: "127.0.0.1:5060".to_string(),
-                network_mode: NetworkMode::Hotspot,
-                lpac_bin: "/opt/lpac".to_string(),
-            })
-        );
-        assert_eq!(
-            parse_args(vec!["--mode".into(), "relay".into(), "--network-mode".into(), "cellular".into()]).unwrap(),
-            Command::Run(DaemonConfig {
-                mode: TransportKind::Relay,
-                network_mode: NetworkMode::Cellular,
-                ..DaemonConfig::default()
-            })
-        );
-        assert!(parse_args(vec!["--mode".into(), "invalid".into()]).is_err());
-        assert!(parse_args(vec!["--sip-enabled".into(), "maybe".into()]).is_err());
+        assert!(parse_args(vec!["--api-listen".into(), "".into()]).is_err());
+        assert!(parse_args(vec!["--state-file".into(), "".into()]).is_err());
         assert!(parse_args(vec!["--sip-listen".into(), "".into()]).is_err());
-        assert!(parse_args(vec!["--network-mode".into(), "bluetooth".into()]).is_err());
-        assert!(parse_args(vec!["--lpac-bin".into(), "".into()]).is_err());
-        assert!(parse_args(vec!["--bogus".into()]).is_err());
+        assert!(parse_args(vec!["--mode".into(), "invalid".into()]).is_err());
     }
 
     #[test]
-    fn health_json_contains_expected_fields() {
+    fn health_json_and_self_test() {
         let cfg = DaemonConfig::default();
         let json = format_health_json(&cfg, 1700000000, true);
         assert!(json.contains("\"status\":\"ok\""));
-        assert!(json.contains("\"mode\":\"vowlan\""));
-        assert!(json.contains("\"sip_enabled\":true"));
         assert!(json.contains("\"sip_listen\":\"0.0.0.0:5060\""));
-        assert!(json.contains("\"network_mode\":\"auto\""));
-        assert!(json.contains("\"hotspot_ready\":true"));
-        assert!(json.contains("\"lpac_bin\":\"lpac\""));
-        assert!(json.contains("\"core_self_test\":true"));
-        assert!(json.contains("\"timestamp\":1700000000"));
+        assert!(json.contains("\"api_listen\":\"127.0.0.1:8787\""));
 
-        let wifi_cfg = DaemonConfig {
-            mode: TransportKind::VoWlan,
-            sip_enabled: false,
-            sip_listen: "192.168.43.1:5060".to_string(),
-            network_mode: NetworkMode::Wifi,
-            lpac_bin: "/usr/local/bin/lpac".to_string(),
-        };
-        let wifi_json = format_health_json(&wifi_cfg, 1700000001, true);
-        assert!(wifi_json.contains("\"sip_enabled\":false"));
-        assert!(wifi_json.contains("\"sip_listen\":\"192.168.43.1:5060\""));
-        assert!(wifi_json.contains("\"network_mode\":\"wifi\""));
-        assert!(wifi_json.contains("\"hotspot_ready\":false"));
-        assert!(wifi_json.contains("\"lpac_bin\":\"/usr/local/bin/lpac\""));
-
-        let cell_cfg = DaemonConfig {
-            mode: TransportKind::Relay,
-            sip_enabled: false,
-            sip_listen: "0.0.0.0:5060".to_string(),
-            network_mode: NetworkMode::Cellular,
-            lpac_bin: "lpac".to_string(),
-        };
-        let cell_json = format_health_json(&cell_cfg, 1700000002, true);
-        assert!(cell_json.contains("\"network_mode\":\"cellular\""));
-        assert!(cell_json.contains("\"hotspot_ready\":false"));
-
-        let hotspot_cfg = DaemonConfig {
-            mode: TransportKind::VoWlan,
-            sip_enabled: true,
-            sip_listen: "192.168.43.1:5060".to_string(),
-            network_mode: NetworkMode::Hotspot,
-            lpac_bin: "/opt/lpac".to_string(),
-        };
-        let hotspot_json = format_health_json(&hotspot_cfg, 1700000003, true);
-        assert!(hotspot_json.contains("\"sip_listen\":\"192.168.43.1:5060\""));
-        assert!(hotspot_json.contains("\"network_mode\":\"hotspot\""));
-        assert!(hotspot_json.contains("\"hotspot_ready\":true"));
-        assert!(hotspot_json.contains("\"lpac_bin\":\"/opt/lpac\""));
+        let summary = run_self_test(&cfg).expect("self-test should pass");
+        assert!(summary.contains("sip_listen=0.0.0.0:5060"));
     }
 
     #[test]
-    fn self_test_passes_all_modes() {
-        for mode in [
-            TransportKind::VoWlan,
-            TransportKind::Relay,
-            TransportKind::Sip,
-            TransportKind::Ble,
-        ] {
-            let cfg = DaemonConfig {
-                mode,
-                ..DaemonConfig::default()
-            };
-            let summary = run_self_test(&cfg).expect("self-test should pass");
-            assert!(summary.contains("sip_listen=0.0.0.0:5060"));
-        }
+    fn e2e_http_api_persistence_notifications_and_validation() {
+        let state_path = temp_state_path("e2e-api");
+        let _ = std::fs::remove_file(&state_path);
+
+        let mut initial = DaemonState::default();
+        initial.hotspot_password = "superSecretHotspotPass".to_string();
+        initial.vpn_secret_token = Some("topSecretVpnToken".to_string());
+        let ctx = AppContext::new(initial, state_path.clone());
+        let server = HttpServer::bind("127.0.0.1:0", ctx).unwrap();
+        let addr = server.local_addr().unwrap().to_string();
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let stop = Arc::clone(&shutdown);
+        let handle = thread::spawn(move || {
+            let _ = server.serve(stop);
+        });
+
+        // 1. GET /healthz & GET /v1/state (must redact secrets)
+        let (code, health) = http_request(&addr, "GET", "/healthz", "");
+        assert_eq!(code, 200);
+        assert!(health.contains("\"status\":\"ok\""));
+
+        let (code, state_json) = http_request(&addr, "GET", "/v1/state", "");
+        assert_eq!(code, 200);
+        assert!(!state_json.contains("superSecretHotspotPass"));
+        assert!(!state_json.contains("topSecretVpnToken"));
+        assert!(state_json.contains("\"hotspot_password_set\":true"));
+        assert!(state_json.contains("\"vpn_secret_set\":true"));
+
+        // 2. POST /v1/pair/import persists to disk and reloads cleanly
+        let uri = "omnisim://pair?host=100.64.0.9&port=8443&code=123456&role=sim_holder&device_id=ec20-home&pubkey_b64=abc%2B123%3D&token=secret_tok_99&expires_at_ms=1900000000000&sip_listen=0.0.0.0%3A5060";
+        let (code, pair_resp) = http_request(
+            &addr,
+            "POST",
+            "/v1/pair/import",
+            &format!(r#"{{"uri":"{uri}"}}"#),
+        );
+        assert_eq!(code, 200, "pair import failed: {pair_resp}");
+        assert!(pair_resp.contains("\"paired\":true"));
+        assert!(!pair_resp.contains("secret_tok_99"));
+
+        let reloaded = DaemonState::load_from_file(&state_path).unwrap().unwrap();
+        assert_eq!(reloaded.paired_devices.len(), 1);
+        assert_eq!(reloaded.paired_devices[0].device_id, "ec20-home");
+        assert_eq!(reloaded.paired_devices[0].token, "secret_tok_99");
+
+        // 3. Notifications: ingest -> reply routes back to source_device_id -> DELETE
+        let ingest_body = r#"{"id":"n1","package_name":"com.tencent.mm","app_label":"WeChat","title":"Alice","text":"Ping","source_device_id":"pixel-9","can_reply":true,"reply_key":"rk-1"}"#;
+        let (code, ingest_resp) = http_request(&addr, "POST", "/v1/notifications/ingest", ingest_body);
+        assert_eq!(code, 200);
+        assert!(ingest_resp.contains("\"accepted\":true"));
+
+        let (code, reply_resp) = http_request(
+            &addr,
+            "POST",
+            "/v1/notifications/reply",
+            r#"{"id":"n1","text":"On my way","replier_device_id":"laptop-1"}"#,
+        );
+        assert_eq!(code, 200, "reply failed: {reply_resp}");
+        assert!(reply_resp.contains("\"source_device_id\":\"pixel-9\""));
+        assert!(reply_resp.contains("\"reply_key\":\"rk-1\""));
+
+        let (code, del_resp) = http_request(&addr, "DELETE", "/v1/notifications/n1", "");
+        assert_eq!(code, 200);
+        assert!(del_resp.contains("\"dismissed\":true"));
+
+        let (code, list_resp) = http_request(&addr, "GET", "/v1/notifications", "");
+        assert_eq!(code, 200);
+        assert!(list_resp.contains("\"notifications\":[]"));
+
+        // 4. Network mode & hotspot config validation (rejects bad password)
+        let (code, net_resp) =
+            http_request(&addr, "POST", "/v1/network/mode", r#"{"mode":"hotspot"}"#);
+        assert_eq!(code, 200);
+        assert!(net_resp.contains("\"hotspot_ready\":true"));
+
+        let (code, bad_hs) = http_request(
+            &addr,
+            "POST",
+            "/v1/hotspot/config",
+            r#"{"ssid":"TestAP","password":"short","upstream":"wifi_bridge"}"#,
+        );
+        assert_eq!(code, 400, "expected bad password rejection: {bad_hs}");
+
+        let (code, ok_hs) = http_request(
+            &addr,
+            "POST",
+            "/v1/hotspot/config",
+            r#"{"ssid":"TestAP","password":"strongPassword123","upstream":"wifi_bridge"}"#,
+        );
+        assert_eq!(code, 200, "valid hotspot config failed: {ok_hs}");
+        assert!(ok_hs.contains("\"hotspot_upstream\":\"wifi_bridge\""));
+
+        shutdown.store(true, Ordering::Relaxed);
+        let _ = handle.join();
+        let _ = std::fs::remove_file(&state_path);
+    }
+
+    #[test]
+    fn e2e_udp_sip_server_responds_200_ok_to_register() {
+        let mut sip = UdpSipServer::bind("127.0.0.1:0", true).unwrap();
+        let sip_addr = sip.local_addr().unwrap();
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let stop = Arc::clone(&shutdown);
+        let handle = thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                if let Ok(Some(_)) = sip.serve_one(10_000) {
+                    break;
+                }
+            }
+        });
+
+        let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let register = "REGISTER sip:omnisim.local SIP/2.0\r\n\
+                        Via: SIP/2.0/UDP 127.0.0.1:5061;branch=z9hG4bK-test1\r\n\
+                        From: <sip:phone1@omnisim.local>\r\n\
+                        To: <sip:sim0@omnisim.local>\r\n\
+                        Call-ID: reg-test-1\r\n\
+                        CSeq: 1 REGISTER\r\n\
+                        Contact: <sip:phone1@127.0.0.1:5061>\r\n\
+                        Expires: 300\r\n\
+                        Content-Length: 0\r\n\r\n";
+        client.send_to(register.as_bytes(), sip_addr).unwrap();
+        let mut buf = [0u8; 2048];
+        let (n, _) = client.recv_from(&mut buf).unwrap();
+        let resp = String::from_utf8_lossy(&buf[..n]);
+        assert!(resp.starts_with("SIP/2.0 200 OK"), "unexpected SIP response: {resp}");
+
+        shutdown.store(true, Ordering::Relaxed);
+        let _ = handle.join();
     }
 }

@@ -11,4 +11,32 @@ name = "omnisim-daemon"
 version = "0.1.0"
 dependencies = [
  "omnisim-core",
+ "omnisim-esim",
+ "omnisim-notify",
+ "omnisim-sip-server",
+ "omnisim-vowlan",
+ "omnisim-vpn",
 ]
+
+[[package]]
+name = "omnisim-esim"
+version = "0.1.0"
+
+[[package]]
+name = "omnisim-notify"
+version = "0.1.0"
+
+[[package]]
+name = "omnisim-sip-server"
+version = "0.1.0"
+dependencies = [
+ "omnisim-core",
+]
+
+[[package]]
+name = "omnisim-vowlan"
+version = "0.1.0"
+
+[[package]]
+name = "omnisim-vpn"
+version = "0.1.0"

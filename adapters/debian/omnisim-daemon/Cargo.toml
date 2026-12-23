@@ -3,7 +3,12 @@ name = "omnisim-daemon"
 version = "0.1.0"
 edition = "2021"
 license = "LicenseRef-OmniSIM-Noncommercial"
-description = "Zero-dependency CLI daemon adapter for OmniSIM Bridge on Debian/OpenStick/OpenWrt"
+description = "Zero-dependency live HTTP/UDP daemon adapter for OmniSIM Bridge on Debian/OpenStick/OpenWrt"
 
 [dependencies]
 omnisim-core = { path = "../../../shared-core/crates/omnisim-core" }
+omnisim-sip-server = { path = "../../../shared-core/crates/omnisim-sip-server" }
+omnisim-notify = { path = "../../../shared-core/crates/omnisim-notify" }
+omnisim-vowlan = { path = "../../../shared-core/crates/omnisim-vowlan" }
+omnisim-vpn = { path = "../../../shared-core/crates/omnisim-vpn" }
+omnisim-esim = { path = "../../../shared-core/crates/omnisim-esim" }
