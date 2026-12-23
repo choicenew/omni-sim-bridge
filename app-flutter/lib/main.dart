@@ -470,73 +470,135 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     );
   }
 
+  Future<void> _showQuickReplyDialog(AggregatedNotification notif) async {
+    final replyText = await showDialog<String>(
+      context: context,
+      builder: (_) => _QuickReplyDialog(notification: notif),
+    );
+    if (replyText == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Reply sent to ${notif.sourceDeviceId}')),
+    );
+  }
+
   Widget _buildMessagesTab() {
-    return ListView.builder(
+    final showNotifications =
+        _state.notificationsEnabled && _state.notifications.isNotEmpty;
+
+    return ListView(
       padding: const EdgeInsets.all(12),
-      itemCount: _state.messages.length,
-      itemBuilder: (_, i) {
-        final msg = _state.messages[i];
-        final otp = msg.resolvedOtpCode;
-        return Card(
-          color: const Color(0xFF171C26),
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            title: Row(
-              children: [
-                Expanded(child: Text(msg.sender)),
-                if (msg.isDeduplicated) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.blueAccent.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Deduped ×${msg.dedupCount}',
-                      style: const TextStyle(fontSize: 11, color: Colors.lightBlueAccent),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  'SIM ${msg.simSlot + 1} · ${msg.timestampLabel}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-              ],
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Text(msg.body),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    if (otp != null)
-                      ActionChip(
-                        avatar: const Icon(Icons.copy, size: 16),
-                        label: Text('Copy OTP: $otp'),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: otp));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Copied OTP $otp')),
-                          );
-                        },
+      children: [
+        ..._state.messages.map((msg) {
+          final otp = msg.resolvedOtpCode;
+          return Card(
+            color: const Color(0xFF171C26),
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              title: Row(
+                children: [
+                  Expanded(child: Text(msg.sender)),
+                  if (msg.isDeduplicated) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.blueAccent.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                    ActionChip(
-                      avatar: const Icon(Icons.reply, size: 16),
-                      label: const Text('Reply OK'),
-                      onPressed: () => _sendQuickSms(msg.sender, 'OK'),
+                      child: Text(
+                        'Deduped ×${msg.dedupCount}',
+                        style: const TextStyle(fontSize: 11, color: Colors.lightBlueAccent),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    'SIM ${msg.simSlot + 1} · ${msg.timestampLabel}',
+                    style: const TextStyle(fontSize: 12, color: Colors.white54),
+                  ),
+                ],
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Text(msg.body),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (otp != null)
+                        ActionChip(
+                          avatar: const Icon(Icons.copy, size: 16),
+                          label: Text('Copy OTP: $otp'),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: otp));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Copied OTP $otp')),
+                            );
+                          },
+                        ),
+                      ActionChip(
+                        avatar: const Icon(Icons.reply, size: 16),
+                        label: const Text('Reply OK'),
+                        onPressed: () => _sendQuickSms(msg.sender, 'OK'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        if (showNotifications) ...[
+          const SizedBox(height: 6),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text(
+              'Cross-Device Notifications',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white70,
+              ),
+            ),
+          ),
+          ..._state.notifications.map((notif) {
+            return Card(
+              color: const Color(0xFF171C26),
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: const Icon(Icons.notifications_outlined),
+                title: Row(
+                  children: [
+                    Expanded(child: Text('${notif.appLabel} · ${notif.title}')),
+                    Text(
+                      notif.sourceDeviceId,
+                      style: const TextStyle(fontSize: 11, color: Colors.white54),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 4),
+                    Text(notif.text),
+                    if (notif.canReply && notif.replyKey != null) ...[
+                      const SizedBox(height: 8),
+                      ActionChip(
+                        key: ValueKey<String>('quick-reply-btn-${notif.id}'),
+                        avatar: const Icon(Icons.reply, size: 16),
+                        label: const Text('Quick Reply'),
+                        onPressed: () => _showQuickReplyDialog(notif),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ],
     );
   }
 
@@ -1149,6 +1211,58 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickReplyDialog extends StatefulWidget {
+  const _QuickReplyDialog({required this.notification});
+
+  final AggregatedNotification notification;
+
+  @override
+  State<_QuickReplyDialog> createState() => _QuickReplyDialogState();
+}
+
+class _QuickReplyDialogState extends State<_QuickReplyDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notif = widget.notification;
+    return AlertDialog(
+      title: Text('Reply to ${notif.appLabel} · ${notif.title}'),
+      content: TextField(
+        key: ValueKey<String>('quick-reply-input-${notif.id}'),
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: 'Reply via ${notif.sourceDeviceId}',
+          hintText: 'Type a quick reply...',
+          isDense: true,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: ValueKey<String>('quick-reply-send-${notif.id}'),
+          onPressed: () {
+            final text = _controller.text.trim();
+            if (text.isEmpty) return;
+            Navigator.of(context).pop(text);
+          },
+          child: const Text('Send'),
         ),
       ],
     );

@@ -30,6 +30,8 @@
         "hotspot.set_upstream",
         "notify.incoming",
         "notify.dismiss",
+        "notify.reply",
+        "notify.reply_ack",
         "ping",
         "pong"
       ]

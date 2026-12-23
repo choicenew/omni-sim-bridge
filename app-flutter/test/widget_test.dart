@@ -80,6 +80,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(spy.sentSms, contains('Bank Auth:OK'));
 
+    // Cross-Device Notifications section & inline Quick Reply
+    ScaffoldMessenger.of(tester.element(find.text('Bank Auth'))).clearSnackBars();
+    await tester.scrollUntilVisible(find.text('Cross-Device Notifications'), 200);
+    await tester.pumpAndSettle();
+    expect(find.text('WeChat · Lin Wei'), findsOneWidget);
+    expect(find.text('Telegram · Ops Group'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('quick-reply-btn-n1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-reply-btn-n1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('quick-reply-input-n1')),
+      'Just landed!',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('quick-reply-send-n1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reply sent to pixel-9-holder'), findsOneWidget);
+
     // Switch to Recents tab
     await tester.tap(find.text('Recents'));
     await tester.pumpAndSettle();

@@ -524,6 +524,55 @@ PairingBundle parsePairingUri(String rawUri) {
   );
 }
 
+/// Cross-device forwarded app notification aggregated from linked peers.
+class AggregatedNotification {
+  const AggregatedNotification({
+    required this.id,
+    required this.packageName,
+    required this.appLabel,
+    required this.title,
+    required this.text,
+    required this.sourceDeviceId,
+    required this.canReply,
+    required this.tsMs,
+    this.replyKey,
+  });
+
+  final String id;
+  final String packageName;
+  final String appLabel;
+  final String title;
+  final String text;
+  final String sourceDeviceId;
+  final bool canReply;
+  final String? replyKey;
+  final int tsMs;
+
+  AggregatedNotification copyWith({
+    String? id,
+    String? packageName,
+    String? appLabel,
+    String? title,
+    String? text,
+    String? sourceDeviceId,
+    bool? canReply,
+    String? replyKey,
+    int? tsMs,
+  }) {
+    return AggregatedNotification(
+      id: id ?? this.id,
+      packageName: packageName ?? this.packageName,
+      appLabel: appLabel ?? this.appLabel,
+      title: title ?? this.title,
+      text: text ?? this.text,
+      sourceDeviceId: sourceDeviceId ?? this.sourceDeviceId,
+      canReply: canReply ?? this.canReply,
+      replyKey: replyKey ?? this.replyKey,
+      tsMs: tsMs ?? this.tsMs,
+    );
+  }
+}
+
 /// Top-level immutable UI state for the OmniSIM Bridge client.
 class OmniSimBridgeState {
   const OmniSimBridgeState({
@@ -563,6 +612,7 @@ class OmniSimBridgeState {
     this.vpnBackend = VpnBackendKind.clashMihomo,
     this.vpnControllerUrl = 'http://127.0.0.1:9090',
     this.notificationsEnabled = true,
+    this.notifications = const <AggregatedNotification>[],
     this.deviceRole = DeviceRole.primary,
     this.sipServerMode = SipServerMode.localSimHolder,
     this.localSipListenAddr = '0.0.0.0:5060',
@@ -593,6 +643,7 @@ class OmniSimBridgeState {
   final VpnBackendKind vpnBackend;
   final String vpnControllerUrl;
   final bool notificationsEnabled;
+  final List<AggregatedNotification> notifications;
   final DeviceRole deviceRole;
   final SipServerMode sipServerMode;
   final String localSipListenAddr;
@@ -619,6 +670,7 @@ class OmniSimBridgeState {
     VpnBackendKind? vpnBackend,
     String? vpnControllerUrl,
     bool? notificationsEnabled,
+    List<AggregatedNotification>? notifications,
     DeviceRole? deviceRole,
     SipServerMode? sipServerMode,
     String? localSipListenAddr,
@@ -649,6 +701,7 @@ class OmniSimBridgeState {
       vpnBackend: vpnBackend ?? this.vpnBackend,
       vpnControllerUrl: vpnControllerUrl ?? this.vpnControllerUrl,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      notifications: notifications ?? this.notifications,
       deviceRole: deviceRole ?? this.deviceRole,
       sipServerMode: sipServerMode ?? this.sipServerMode,
       localSipListenAddr: localSipListenAddr ?? this.localSipListenAddr,
@@ -668,6 +721,30 @@ class OmniSimBridgeState {
       vpnBackend: VpnBackendKind.clashMihomo,
       vpnControllerUrl: 'http://127.0.0.1:9090',
       notificationsEnabled: true,
+      notifications: [
+        AggregatedNotification(
+          id: 'n1',
+          packageName: 'com.tencent.mm',
+          appLabel: 'WeChat',
+          title: 'Lin Wei',
+          text: 'Did you land yet?',
+          sourceDeviceId: 'pixel-9-holder',
+          canReply: true,
+          replyKey: '0|com.tencent.mm|1001|null|10234',
+          tsMs: 1798000100000,
+        ),
+        AggregatedNotification(
+          id: 'n2',
+          packageName: 'org.telegram.messenger',
+          appLabel: 'Telegram',
+          title: 'Ops Group',
+          text: 'Gateway node restarted cleanly.',
+          sourceDeviceId: 'redmi-sim-node',
+          canReply: true,
+          replyKey: '0|org.telegram.messenger|2042|null|10251',
+          tsMs: 1798000050000,
+        ),
+      ],
       deviceRole: DeviceRole.primary,
       sipServerMode: SipServerMode.localSimHolder,
       localSipListenAddr: '0.0.0.0:5060',
