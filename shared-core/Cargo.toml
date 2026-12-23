@@ -11,4 +11,5 @@ members = [
     "crates/omnisim-vpn",
     "crates/omnisim-vowifi",
     "crates/omnisim-media",
+    "crates/omnisim-notify",
 ]

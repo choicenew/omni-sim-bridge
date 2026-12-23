@@ -49,6 +49,33 @@ impl HotspotBand {
     }
 }
 
+/// Upstream connection re-shared by the device hotspot (supports secondary Wi-Fi repeater mode).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HotspotUpstream {
+    Cellular,
+    WifiBridge,
+    Auto,
+}
+
+impl HotspotUpstream {
+    pub fn as_wire(&self) -> &'static str {
+        match self {
+            HotspotUpstream::Cellular => "cellular",
+            HotspotUpstream::WifiBridge => "wifi_bridge",
+            HotspotUpstream::Auto => "auto",
+        }
+    }
+
+    pub fn from_wire(value: &str) -> Result<Self, WifiSyncError> {
+        match value {
+            "cellular" => Ok(HotspotUpstream::Cellular),
+            "wifi_bridge" => Ok(HotspotUpstream::WifiBridge),
+            "auto" => Ok(HotspotUpstream::Auto),
+            _ => Err(WifiSyncError::InvalidUpstream(value.to_string())),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WifiSyncError {
     EmptySsid,
@@ -56,6 +83,7 @@ pub enum WifiSyncError {
     InvalidPasswordLength(usize),
     PasswordNotAsciiPrintable,
     InvalidSecurity(String),
+    InvalidUpstream(String),
 }
 
 impl core::fmt::Display for WifiSyncError {
@@ -70,6 +98,7 @@ impl core::fmt::Display for WifiSyncError {
                 write!(f, "password must contain printable ASCII characters (0x20..=0x7e)")
             }
             WifiSyncError::InvalidSecurity(s) => write!(f, "unknown Wi-Fi security mode: {s}"),
+            WifiSyncError::InvalidUpstream(s) => write!(f, "unknown hotspot upstream mode: {s}"),
         }
     }
 }
@@ -137,6 +166,7 @@ pub struct HotspotConfig {
     pub security: WifiSecurity,
     pub band: HotspotBand,
     pub enabled: bool,
+    pub upstream: HotspotUpstream,
 }
 
 impl HotspotConfig {
@@ -157,6 +187,7 @@ impl HotspotConfig {
             security,
             band,
             enabled,
+            upstream: HotspotUpstream::Auto,
         })
     }
 
@@ -165,6 +196,10 @@ impl HotspotConfig {
         validate_wifi_password(&new_password, &self.security)?;
         self.password = new_password;
         Ok(())
+    }
+
+    pub fn set_upstream(&mut self, upstream: HotspotUpstream) {
+        self.upstream = upstream;
     }
 }
 
@@ -200,11 +235,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(hs.band.as_wire(), "dual");
+        assert_eq!(hs.upstream, HotspotUpstream::Auto);
 
         assert!(hs.update_password("123").is_err());
         assert_eq!(hs.password, "initialPass1");
 
         hs.update_password("newStrongPass99").unwrap();
         assert_eq!(hs.password, "newStrongPass99");
+    }
+
+    #[test]
+    fn hotspot_upstream_supports_wifi_bridge_repeater_mode() {
+        let mut hs = HotspotConfig::new(
+            "OmniSIM-Repeater",
+            "repeaterPass1",
+            WifiSecurity::Wpa2Psk,
+            HotspotBand::Band5GHz,
+            true,
+        )
+        .unwrap();
+        hs.set_upstream(HotspotUpstream::WifiBridge);
+        assert_eq!(hs.upstream.as_wire(), "wifi_bridge");
+        assert_eq!(
+            HotspotUpstream::from_wire("wifi_bridge").unwrap(),
+            HotspotUpstream::WifiBridge
+        );
+        assert_eq!(
+            HotspotUpstream::from_wire("cellular").unwrap(),
+            HotspotUpstream::Cellular
+        );
+        assert_eq!(
+            HotspotUpstream::from_wire("auto").unwrap(),
+            HotspotUpstream::Auto
+        );
+        assert!(HotspotUpstream::from_wire("satellite").is_err());
     }
 }

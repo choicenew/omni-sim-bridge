@@ -1,35 +1,64 @@
 # OmniSIM Bridge
 
-**Unified, MIT-licensed cross-device SIM bridge for Android and iOS — combining the real runnable Tether (v1.3.8) Android/iOS apps with VoWLAN/Tailscale, Cloudflare Relay + PushKit, and standard SIP gateways.**
+[![CI](https://github.com/choicenew/omni-sim-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/choicenew/omni-sim-bridge/actions/workflows/ci.yml)
+[![Releases](https://img.shields.io/github/v/release/choicenew/omni-sim-bridge?include_prereleases&label=releases)](https://github.com/choicenew/omni-sim-bridge/releases)
+![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20macOS%20%7C%20Linux%20%7C%20Windows-blue)
+[![License](https://img.shields.io/badge/license-Noncommercial%20All%20Rights%20Reserved-red)](LICENSE)
 
-[中文说明](#-中文说明) · [Architecture](docs/ARCHITECTURE.md) · [Modular Contract](protocol/MODULAR_CONTRACT.md) · [Build & Install](docs/BUILD_AND_INSTALL.md) · [Integration](docs/INTEGRATION.md) · [SIP Guide](docs/SIP.md) · [Compatibility](docs/COMPATIBILITY.md) · [Protocol](protocol/PROTOCOL.md)
+**Source-available cross-device SIM bridge across iOS, Android, macOS, Linux/Debian/OpenWrt, and Windows — unifying runnable Tether (v1.3.8) apps with VoWLAN/Tailscale, Cloudflare Relay + PushKit, optional local SIP parallel ringing, eSIM (`lpac`), and VoWiFi/modem adapters.**
+
+[中文说明](#-中文说明) · [Downloads](#-downloads--安装包下载) · [Feature Matrix](#-feature-matrix) · [Architecture](docs/ARCHITECTURE.md) · [Local SIP & eSIM](docs/LOCAL_SIP_AND_ESIM.md) · [Reference Matrix](docs/REFERENCE_INTEGRATION_MATRIX.md) · [Build & Install](docs/BUILD_AND_INSTALL.md)
+
+---
+
+## Downloads / 安装包下载
+
+Prebuilt artifacts are published automatically on [GitHub Releases](https://github.com/choicenew/omni-sim-bridge/releases) via `.github/workflows/release.yml`:
+
+| Platform | Artifact | Install Notes |
+| --- | --- | --- |
+| **Android** | `OmniSIM-Android-debug.apk` | Sideload directly; pair Shizuku for call-audio capture/injection. |
+| **iOS** | `OmniSIM-iOS-unsigned.ipa` | Sideload with **AltStore**, **SideStore**, or **Sideloadly** (unsigned). |
+| **Linux / Debian / OpenWrt (x86_64)** | `OmniSIM-linux-x86_64.tar.gz` | Contains `omnisim-daemon` CLI binary + `libomnisim_ffi.so` C-ABI library. |
+| **macOS** | `OmniSIM-macos-libomnisim_ffi.dylib` | Rust C-ABI library (`shared-core/crates/omnisim-ffi`) for desktop/Swift linking. |
+| **Windows** | `OmniSIM-windows-omnisim_ffi.dll` | Rust C-ABI library (`shared-core/crates/omnisim-ffi`) for desktop linking. |
 
 ---
 
 ## Architecture
 
-One unified Android SIM holder with pluggable, per-call-pinned transports:
+One unified SIM holder (Android phone or Linux/Debian/OpenWrt modem node) with pluggable, per-call-pinned transports:
 
 ```text
-iPhone / iPad / Apple Watch / SIP Phone / PBX
+iPhone / iPad / Apple Watch / Android / Desktop / SIP Phone / PBX
    ├── BLE GATT (E2EE: P-256 ECDH + AES-256-GCM, Opus)   ← close range, no server
-   ├── VoWLAN / Tailscale / TLS Direct (PCM / Opus)       ← LAN & hotspot
+   ├── VoWLAN / Tailscale / TLS Direct (PCM / Opus)       ← LAN & secondary Wi-Fi hotspot
    ├── Cloudflare Workers Relay + PushKit / APNs          ← remote & background wake
-   └── SIP / SDP Gateway (REGISTER / INVITE / MESSAGE)    ← standard PBX & VoIP apps
+   └── Optional Local SIP / Trunk (xphone 0.6.0 / SDP)    ← multi-device parallel ring & PBX
                      │
                      ▼
-        OmniSIM Core (unified envelope + CallTransportPinning)
+   OmniSIM Shared Core (Rust workspace + C-ABI FFI + Flutter UI)
                      │
                      ▼
-   Android Holder (Tether Android App + Shizuku Helper / OmniSIM Agent)
+   SIM Holder (Android Tether + Shizuku  |  Debian EC20 / OpenStick / OpenWrt + lpac)
 ```
 
-### Key Features
-- **Runnable apps included** — Full Tether (`1.3.8`, MIT) Android (`android/`) and iOS (`ios/`) projects ready to build and install.
-- **100% MIT License** — Clean-room extensions inspired by Tether (MIT), Madoka/`gsm2sip-client-android` (MIT), and open relay/VoWLAN designs (see [`NOTICE`](NOTICE)).
-- **Per-call transport pinning** — Each call selects a transport (`BLE`, `VOWLAN`, `RELAY`, or `SIP`) at setup and stays pinned for that `callId` + `generation`.
-- **End-to-end encryption** — QR-code pairing exchanges P-256 public keys; sessions derive AES-256-GCM keys via ECDH + HKDF-SHA256.
-- **Standard SIP interoperability** — Built-in `SipBridge` / `SipAdapter` maps calls, DTMF, and dual-SIM SMS to SIP `INVITE`, `BYE`, `CANCEL`, `INFO`, and `MESSAGE`.
+---
+
+## Feature Matrix
+
+Status key: **Ready** (implemented & unit-tested), **In-Progress** (core/UI/adapter implemented; live native/OS wiring pending).
+
+| Capability | Status | Where It Lives |
+| --- | --- | --- |
+| **Cross-device Calls** (CallKit + Shizuku audio bridge + BLE E2EE) | **Ready** (Tether v1.3.8 base) | `android/`, `ios/Tether/Calls/`, `core-kotlin/Crypto.kt` |
+| **Optional Local SIP + Multi-Device Parallel Ringing** (cancel-on-first-answer) | **Ready** (Core & UI) / **In-Progress** (live socket wiring) | `shared-core/crates/omnisim-sip-server/`, `shared-core/crates/omnisim-media/` (`xphone 0.6.0`), `app-flutter/` |
+| **Network Routing & Secondary Wi-Fi Hotspot Sharing** (`auto` / `wifi_only` / `cellular_only` / `hotspot_lan`, `HotspotUpstream`, primary Wi-Fi credential sync & remote hotspot password update) | **Ready** (Core & UI) / **In-Progress** (OS Wi-Fi API hooks) | `shared-core/crates/omnisim-vowlan/src/wifi_sync.rs`, `shared-core/crates/omnisim-sip-server/`, `app-flutter/` |
+| **SMS / OTP Extraction (EN/ZH/FA) & Notification Forwarding** | **Ready** (Core, UI & Android Listener) | `shared-core/crates/omnisim-sms/`, `shared-core/crates/omnisim-notify/`, `android/omni-bridge/OmniNotificationListenerService.kt`, `app-flutter/` |
+| **eSIM / `lpac` CLI & ModemManager** (`SystemLpacRunner`, `SystemModemRunner`) | **Ready** (Command/Parser/Runners) / **In-Progress** (end-to-end daemon API) | `shared-core/crates/omnisim-esim/`, `shared-core/crates/omnisim-modem/`, `adapters/debian/` |
+| **VoWiFi & VoHive Node Model** (`ipsec-parser 0.7.0`, 3GPP ePDG FQDN, IKEv2/EAP-AKA state machine) | **In-Progress** (Parser & state machine ready) | `shared-core/crates/omnisim-vowifi/`, `docs/LOCAL_SIP_AND_ESIM.md` |
+| **Device VPN WebUI / REST Controller** (`Clash / mihomo`, `V2Ray / Xray / v2rayA`, custom WebUI) | **Ready** (Model & UI) / **In-Progress** (live controller calls) | `shared-core/crates/omnisim-vpn/`, `app-flutter/` |
+| **Cloud Relay & Background Wake** (Cloudflare Workers, call pinning, PushKit payload) | **Ready** (MVP, 11/11 tests) | `relay-worker/src/index.js`, `ios-client/Sources/OmniSimKit/PushKitRelay.swift` |
 
 ---
 
@@ -37,62 +66,60 @@ iPhone / iPad / Apple Watch / SIP Phone / PBX
 
 | Path | Description |
 | --- | --- |
-| `android/` | Runnable Tether Android Gradle project (`app`, `client`, `core`, `core-android`, `helper`) |
-| `ios/` | Runnable Tether iOS Xcode project (`Tether.xcodeproj`, native CallKit in `Tether/Calls/CallController.swift`, `Tether/Audio/CallAudio.swift`, `Tether/App/CallIntents.swift`, `TetherCore`, tests) |
-| `tools/` | Upstream helper scripts & utilities |
-| `Package.swift` | Root Swift Package manifest |
-| `TETHER_VERSION` | Integrated Tether version (`1.3.8`) |
-| `shared-core/` | Modular Rust workspace (`omnisim-core`): protocol, BLE framing, SIP bridge, reconnect backoff |
-| `app-flutter/` | Unified cross-platform Flutter UI (Keypad, Messages, Recents, Contacts, Link) |
-| `protocol/` | Wire protocol spec (`PROTOCOL.md`) and JSON schema (`envelope.json`) |
-| `core-kotlin/` | Pure Kotlin/JVM 17 SDK: `SessionCrypto`, `CallTransportRouter`, `BleFraming`, `VowlanFraming`, `SipBridge` |
-| `android-agent/` | OmniSIM Android agent extensions: `OmniTelecomService`, `ShizukuAudioBridge`, `SmsForwarder`, `SipGatewayAdapter` |
-| `ios-client/` | Swift 5.9+ SPM package (`OmniSimKit`): CryptoKit E2EE, `CallKitManager`, `PushKitRelay`, `SipAdapter` |
-| `relay-worker/` | Cloudflare Workers Relay (ES modules, zero runtime deps) for signaling, pinning & PushKit wake |
-| `docs/` | Integration, SIP/SDP, compatibility, and build/install guides |
+| `android/` | Runnable Tether Android Gradle project (`app`, `client`, `core`, `core-android`, `helper`) + `omni-bridge/` (`OmniSimMethodChannel.kt`, `OmniNotificationListenerService.kt`) |
+| `ios/` | Runnable Tether iOS Xcode project (`Tether.xcodeproj`, CallKit, `TetherCore`) + `OmniSimBridge/` |
+| `shared-core/` | Rust workspace: `omnisim-core`, `omnisim-ffi`, `omnisim-vowlan`, `omnisim-sms`, `omnisim-modem`, `omnisim-sip-server`, `omnisim-esim`, `omnisim-vowifi` (`ipsec-parser 0.7.0`), `omnisim-media` (`xphone 0.6.0`), `omnisim-vpn`, `omnisim-notify` |
+| `adapters/debian/` | Headless Linux/Debian/OpenStick/OpenWrt `omnisim-daemon`, `systemd` unit, OpenWrt `procd` init script, DDNS hook |
+| `app-flutter/` | Unified cross-platform Flutter UI (`Keypad`, `Messages`, `Recents`, `Contacts`, `Link`) |
+| `relay-worker/` | Cloudflare Workers Relay (ES modules, zero runtime deps) |
+| `core-kotlin/` | Pure Kotlin/JVM 17 protocol/crypto/framing/SIP SDK |
+| `android-agent/` | Android agent service outlines (`OmniTelecomService`, `ShizukuAudioBridge`, `SmsForwarder`, `SipGatewayAdapter`) |
+| `ios-client/` | Swift 5.9+ SPM package (`OmniSimKit`) |
+| `protocol/` | Wire protocol spec (`PROTOCOL.md`), `MODULAR_CONTRACT.md`, and JSON schema (`envelope.json`) |
+| `docs/` | Architecture, local SIP & eSIM, reference integration matrix, SIP/SDP, compatibility, and build/install guides |
 
 ---
 
-## Quick Start (One-Command Builds)
+## Quick Verification
 
 ```bash
-# 1. Validate protocol schema & run Relay Worker checks/tests
+# 1. Rust workspace (core, FFI, VoWLAN, SMS, SIP, eSIM, VoWiFi, xphone media, VPN, notify)
+cd shared-core && cargo test --workspace
+
+# 2. Relay worker + protocol JSON schema
 jq empty protocol/schema/envelope.json && (cd relay-worker && npm run check && npm test)
 
-# 2. Build Android Debug APK (requires JDK 17 + Android SDK)
-cd android && ./gradlew :app:assembleDebug
+# 3. Flutter UI tests
+cd app-flutter && flutter test
 
-# 3. Build / test iOS app (macOS + Xcode required)
-cd ios && xcodebuild -project Tether.xcodeproj -scheme Tether -destination 'generic/platform=iOS' build
+# 4. Android Debug APK (requires JDK 17 + Android SDK)
+cd android && ./gradlew :app:assembleDebug
 ```
 
-See [`docs/BUILD_AND_INSTALL.md`](docs/BUILD_AND_INSTALL.md) for full APK, Shizuku helper, iOS IPA (Xcode / AltStore / SideStore), Cloudflare Relay, and SIP gateway instructions.
+See [`docs/BUILD_AND_INSTALL.md`](docs/BUILD_AND_INSTALL.md) for full Shizuku, AltStore/SideStore, Debian/OpenWrt, Cloudflare Relay, and SIP setup instructions.
 
 ---
 
 ## 中文说明
 
-**OmniSIM Bridge** 是一个完全 **MIT 开源** 的跨设备 SIM 卡桥接方案，已整合可运行的 **Tether（v1.3.8）Android / iOS 应用**，并扩展了 VoWLAN/Tailscale、Cloudflare Relay + PushKit 后台唤醒与标准 SIP 网关模块。
+**OmniSIM Bridge** 是一款**保留所有权 · 仅限非商用**的跨设备 SIM 卡桥接方案，覆盖 **iOS / Android / macOS / Linux (Debian/OpenWrt) / Windows**，整合可运行的 **Tether (v1.3.8)** 客户端与 VoWLAN/Tailscale、Cloudflare Relay + PushKit、可选本地 SIP 多设备并行振铃、eSIM (`lpac`)、热点 Wi-Fi 二次分享、通知转发及 VoWiFi/VPN 适配层。
 
-- **开箱即用的客户端**：`android/` 与 `ios/` 包含完整的 Android Gradle 工程与 iOS Xcode 工程。
-- **近场直连（BLE）**：端到端加密（P-256 + AES-256-GCM），无需服务器、无需蓝牙配对。
-- **局域网 / 热点 / Tailscale 直连（VoWLAN / TLS）**：低延迟高清音频传输。
-- **远程与后台唤醒（Cloudflare Relay + PushKit）**：解决 iOS 后台被杀导致漏接来电的问题。
-- **标准 SIP 支持**：内置 `SipBridge` / `SipAdapter` 适配层，可直接对接 Asterisk / FreeSWITCH / 软电话。
+### 快速下载
+前往 [GitHub Releases](https://github.com/choicenew/omni-sim-bridge/releases) 下载对应平台安装包：
+- **Android**：`OmniSIM-Android-debug.apk`（配合 Shizuku 启用通话音频采集/注入）
+- **iOS**：`OmniSIM-iOS-unsigned.ipa`（通过 AltStore / SideStore / Sideloadly 侧载）
+- **Linux / Debian / OpenWrt**：`OmniSIM-linux-x86_64.tar.gz`（含 `omnisim-daemon` 与 `libomnisim_ffi.so`）
+- **macOS / Windows**：`OmniSIM-macos-libomnisim_ffi.dylib` / `OmniSIM-windows-omnisim_ffi.dll`
 
-### 快速构建命令
-```bash
-# 校验协议 Schema 并运行 Relay Worker 测试
-jq empty protocol/schema/envelope.json && (cd relay-worker && npm run check && npm test)
-
-# 构建 Android Debug APK（需要 JDK 17 + Android SDK）
-cd android && ./gradlew :app:assembleDebug
-
-# 构建 iOS 应用（需要 macOS + Xcode）
-cd ios && xcodebuild -project Tether.xcodeproj -scheme Tether -destination 'generic/platform=iOS' build
-```
-
-详细安装步骤（含 Shizuku Helper、AltStore / SideStore 侧载、Cloudflare 部署与 SIP 配置）请查看 [`docs/BUILD_AND_INSTALL.md`](docs/BUILD_AND_INSTALL.md)。
+### 核心能力与状态
+- **跨设备通话（Ready）**：CallKit + Shizuku 音频桥接 + BLE 端到端加密（P-256 + AES-256-GCM）。
+- **可选本地 SIP 与多设备并行振铃（核心与 UI Ready）**：`omnisim-sip-server` 支持开关控制、先接听取消其他设备，并已集成真实 `xphone 0.6.0` 媒体库（`omnisim-media`）。
+- **网络路由与热点 Wi-Fi 二次分享（核心与 UI Ready）**：支持 `Auto / Wi-Fi / Cellular / Hotspot` 切换、`HotspotUpstream`（蜂窝/Wi-Fi 桥接/自动）、主 Wi-Fi 凭证同步与远程修改热点密码。
+- **短信验证码与通知转发（Ready）**：支持中/英/波斯语 OTP 提取，以及原生 Android `NotificationListenerService` 通知转发与跨设备清除同步。
+- **eSIM / `lpac` 与 ModemManager（Runner Ready）**：外部 `lpac` CLI（`SystemLpacRunner`）与 `mmcli`/`qmicli`（`SystemModemRunner`）子进程封装。
+- **VoWiFi 与 VoHive（In-Progress）**：已集成真实 `ipsec-parser 0.7.0`，支持 3GPP ePDG FQDN 与 IKEv2/EAP-AKA 状态机。
+- **设备 VPN 控制器（模型与 UI Ready）**：支持 `Clash / mihomo`、`V2Ray / Xray / v2rayA` 与自定义 WebUI。
+- **云端中继（Ready MVP）**：Cloudflare Workers（`relay-worker/`）提供信令校验、通话路径锁定与 PushKit 唤醒载荷。
 
 ---
 
@@ -110,4 +137,4 @@ If you find OmniSIM Bridge useful and would like to help bring official signed b
 
 **保留所有权 · 仅限非商用**：详见 [`LICENSE`](LICENSE)。商业使用、商业分发及应用商店上架权利仅保留给作者本人（`choicenew`）。
 
-Third-party open-source components (such as MIT-licensed upstream code) remain under their own original licenses; see [`NOTICE`](NOTICE).
+Third-party open-source components (such as MIT-licensed upstream code listed in [`NOTICE`](NOTICE)) remain under their own original licenses.

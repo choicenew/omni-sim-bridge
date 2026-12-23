@@ -4,6 +4,7 @@
 pub mod at;
 pub mod config;
 pub mod error;
+pub mod runner;
 pub mod sim;
 
 pub use at::{
@@ -13,6 +14,7 @@ pub use at::{
 };
 pub use config::{SipTransport, SipTrunkConfig, VoWifiConfig};
 pub use error::ModemError;
+pub use runner::SystemModemRunner;
 pub use sim::{parse_lpac_profiles, EsimProfile, LineId, SimSlotInfo};
 
 #[cfg(test)]

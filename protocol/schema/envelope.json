@@ -27,6 +27,9 @@
         "switch.set",
         "wifi.sync",
         "hotspot.set_password",
+        "hotspot.set_upstream",
+        "notify.incoming",
+        "notify.dismiss",
         "ping",
         "pong"
       ]

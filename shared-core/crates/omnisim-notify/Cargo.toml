@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-notify"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-OmniSIM-Noncommercial"
+description = "Cross-device app notification model, allow/block filter, redaction, and deduplication for OmniSIM Bridge"
+
+[dependencies]

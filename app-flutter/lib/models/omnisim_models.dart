@@ -346,6 +346,42 @@ class LocalSipDevice {
   }
 }
 
+/// Upstream interface used when sharing the device hotspot.
+enum HotspotUpstream {
+  cellular('cellular', 'Cellular'),
+  wifiBridge('wifi_bridge', 'Wi-Fi Bridge'),
+  auto('auto', 'Auto');
+
+  const HotspotUpstream(this.wireValue, this.label);
+  final String wireValue;
+  final String label;
+
+  static HotspotUpstream fromWire(String value) {
+    return HotspotUpstream.values.firstWhere(
+      (u) => u.wireValue == value,
+      orElse: () => HotspotUpstream.auto,
+    );
+  }
+}
+
+/// Supported device VPN controller backends (WebUI / REST API).
+enum VpnBackendKind {
+  clashMihomo('clash_mihomo', 'Clash / mihomo'),
+  v2rayXray('v2ray_xray', 'V2Ray / Xray'),
+  customWebUi('custom_webui', 'Custom WebUI');
+
+  const VpnBackendKind(this.wireValue, this.label);
+  final String wireValue;
+  final String label;
+
+  static VpnBackendKind fromWire(String value) {
+    return VpnBackendKind.values.firstWhere(
+      (b) => b.wireValue == value,
+      orElse: () => VpnBackendKind.clashMihomo,
+    );
+  }
+}
+
 /// Top-level immutable UI state for the OmniSIM Bridge client.
 class OmniSimBridgeState {
   const OmniSimBridgeState({
@@ -378,8 +414,13 @@ class OmniSimBridgeState {
     this.sipEnabled = true,
     this.wifiSipSync = true,
     this.hotspotActive = false,
+    this.hotspotUpstream = HotspotUpstream.auto,
     this.networkMode = NetworkMode.auto,
     this.localSipDevices = const <LocalSipDevice>[],
+    this.vpnEnabled = false,
+    this.vpnBackend = VpnBackendKind.clashMihomo,
+    this.vpnControllerUrl = 'http://127.0.0.1:9090',
+    this.notificationsEnabled = true,
   });
 
   final bool isConnected;
@@ -400,8 +441,13 @@ class OmniSimBridgeState {
   final bool sipEnabled;
   final bool wifiSipSync;
   final bool hotspotActive;
+  final HotspotUpstream hotspotUpstream;
   final NetworkMode networkMode;
   final List<LocalSipDevice> localSipDevices;
+  final bool vpnEnabled;
+  final VpnBackendKind vpnBackend;
+  final String vpnControllerUrl;
+  final bool notificationsEnabled;
 
   OmniSimBridgeState copyWith({
     bool? isConnected,
@@ -418,8 +464,13 @@ class OmniSimBridgeState {
     bool? sipEnabled,
     bool? wifiSipSync,
     bool? hotspotActive,
+    HotspotUpstream? hotspotUpstream,
     NetworkMode? networkMode,
     List<LocalSipDevice>? localSipDevices,
+    bool? vpnEnabled,
+    VpnBackendKind? vpnBackend,
+    String? vpnControllerUrl,
+    bool? notificationsEnabled,
   }) {
     return OmniSimBridgeState(
       isConnected: isConnected ?? this.isConnected,
@@ -440,8 +491,13 @@ class OmniSimBridgeState {
       sipEnabled: sipEnabled ?? this.sipEnabled,
       wifiSipSync: wifiSipSync ?? this.wifiSipSync,
       hotspotActive: hotspotActive ?? this.hotspotActive,
+      hotspotUpstream: hotspotUpstream ?? this.hotspotUpstream,
       networkMode: networkMode ?? this.networkMode,
       localSipDevices: localSipDevices ?? this.localSipDevices,
+      vpnEnabled: vpnEnabled ?? this.vpnEnabled,
+      vpnBackend: vpnBackend ?? this.vpnBackend,
+      vpnControllerUrl: vpnControllerUrl ?? this.vpnControllerUrl,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
     );
   }
 
@@ -453,6 +509,11 @@ class OmniSimBridgeState {
       pinningEnabled: true,
       relayEndpoint: 'https://relay.omnisim.example/v1',
       sipDomain: 'pbx.local',
+      hotspotUpstream: HotspotUpstream.auto,
+      vpnEnabled: false,
+      vpnBackend: VpnBackendKind.clashMihomo,
+      vpnControllerUrl: 'http://127.0.0.1:9090',
+      notificationsEnabled: true,
       sipEnabled: true,
       wifiSipSync: true,
       hotspotActive: false,

@@ -346,6 +346,10 @@ name = "omnisim-modem"
 version = "0.1.0"
 
 [[package]]
+name = "omnisim-notify"
+version = "0.1.0"
+
+[[package]]
 name = "omnisim-sip-server"
 version = "0.1.0"
 dependencies = [

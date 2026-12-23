@@ -679,6 +679,34 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                     ? (val) => setState(() => _state = _state.copyWith(hotspotActive: val))
                     : null,
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hotspot Upstream: ${_state.hotspotUpstream.label}',
+                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: HotspotUpstream.values.map((upstream) {
+                        return ChoiceChip(
+                          key: ValueKey<String>('upstream-${upstream.wireValue}'),
+                          label: Text(upstream.label, style: const TextStyle(fontSize: 12)),
+                          selected: _state.hotspotUpstream == upstream,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) => setState(
+                            () => _state = _state.copyWith(hotspotUpstream: upstream),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
               const Divider(height: 1),
               ..._state.localSipDevices.map((device) {
                 final ready = _state.sipEnabled && device.online;
@@ -706,6 +734,76 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                 );
               }),
             ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.vpn_key_outlined),
+            title: const Text('VPN Controller (Clash / V2Ray / WebUI)'),
+            subtitle: Text(
+              _state.vpnEnabled
+                  ? '${_state.vpnBackend.label} · ${_state.vpnControllerUrl}'
+                  : 'Disabled · ${_state.vpnBackend.label}',
+            ),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Enable VPN Controller'),
+                subtitle: Text('Controller URL: ${_state.vpnControllerUrl}'),
+                value: _state.vpnEnabled,
+                onChanged: (val) => setState(() => _state = _state.copyWith(vpnEnabled: val)),
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: VpnBackendKind.values.map((backend) {
+                    return ChoiceChip(
+                      key: ValueKey<String>('vpn-${backend.wireValue}'),
+                      label: Text(backend.label, style: const TextStyle(fontSize: 12)),
+                      selected: _state.vpnBackend == backend,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) {
+                        final defaultUrl = switch (backend) {
+                          VpnBackendKind.clashMihomo => 'http://127.0.0.1:9090',
+                          VpnBackendKind.v2rayXray => 'http://127.0.0.1:2017',
+                          VpnBackendKind.customWebUi => 'http://127.0.0.1:8080',
+                        };
+                        setState(
+                          () => _state = _state.copyWith(
+                            vpnBackend: backend,
+                            vpnControllerUrl: defaultUrl,
+                          ),
+                        );
+                      },
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          child: SwitchListTile(
+            secondary: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Notification Forwarding'),
+            subtitle: Text(
+              _state.notificationsEnabled
+                  ? 'Active via native Android NotificationListenerService'
+                  : 'Paused (Android NotificationListenerService)',
+            ),
+            value: _state.notificationsEnabled,
+            onChanged: (val) =>
+                setState(() => _state = _state.copyWith(notificationsEnabled: val)),
           ),
         ),
         const SizedBox(height: 8),

@@ -120,8 +120,21 @@ void main() {
     expect(find.text('Ring Ready'), findsNWidgets(2));
     expect(find.text('Wi-Fi SIP Sync'), findsOneWidget);
     expect(find.text('Hotspot LAN Mode'), findsOneWidget);
+    expect(find.text('Hotspot Upstream: Auto'), findsOneWidget);
+
+    // Switch HotspotUpstream to Wi-Fi Bridge, then Cellular
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('upstream-wifi_bridge')));
+    await tester.tap(find.byKey(const ValueKey<String>('upstream-wifi_bridge')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hotspot Upstream: Wi-Fi Bridge'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('upstream-cellular')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hotspot Upstream: Cellular'), findsOneWidget);
 
     // Toggle optional Local SIP off, then back on
+    await tester.scrollUntilVisible(find.text('Enable Local SIP (Optional)'), -200);
+    await tester.ensureVisible(find.text('Enable Local SIP (Optional)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Enable Local SIP (Optional)'));
     await tester.pumpAndSettle();
     expect(find.text('SIP disabled (optional)'), findsOneWidget);
@@ -129,6 +142,40 @@ void main() {
     await tester.tap(find.text('Enable Local SIP (Optional)'));
     await tester.pumpAndSettle();
     expect(find.text('Ring Ready'), findsNWidgets(2));
+
+    // Collapse Local SIP card to keep subsequent scrolling tight
+    await tester.scrollUntilVisible(find.text('Local SIP & Multi-Device Ring'), -200);
+    await tester.ensureVisible(find.text('Local SIP & Multi-Device Ring'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Local SIP & Multi-Device Ring'));
+    await tester.pumpAndSettle();
+
+    // Expand VPN Controller card, enable it, and switch backend to V2Ray / Xray
+    await tester.scrollUntilVisible(find.text('VPN Controller (Clash / V2Ray / WebUI)'), 200);
+    await tester.ensureVisible(find.text('VPN Controller (Clash / V2Ray / WebUI)'));
+    await tester.tap(find.text('VPN Controller (Clash / V2Ray / WebUI)'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enable VPN Controller'));
+    await tester.tap(find.text('Enable VPN Controller'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('vpn-v2ray_xray')));
+    await tester.tap(find.byKey(const ValueKey<String>('vpn-v2ray_xray')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('http://127.0.0.1:2017'), findsWidgets);
+
+    // Toggle Notification Forwarding off, verify subtitle updates
+    await tester.scrollUntilVisible(find.text('Notification Forwarding'), 200);
+    await tester.ensureVisible(find.text('Notification Forwarding'));
+    expect(
+      find.text('Active via native Android NotificationListenerService'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Notification Forwarding'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Paused (Android NotificationListenerService)'),
+      findsOneWidget,
+    );
 
     await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
     expect(find.text('VoWLAN / Tailscale Pairing'), findsOneWidget);
@@ -255,6 +302,16 @@ void main() {
       online: true,
     );
     expect(sipDevice.copyWith(ringing: true).ringing, isTrue);
+
+    expect(HotspotUpstream.fromWire('cellular'), HotspotUpstream.cellular);
+    expect(HotspotUpstream.fromWire('wifi_bridge'), HotspotUpstream.wifiBridge);
+    expect(HotspotUpstream.fromWire('auto'), HotspotUpstream.auto);
+    expect(HotspotUpstream.fromWire('unknown'), HotspotUpstream.auto);
+
+    expect(VpnBackendKind.fromWire('clash_mihomo'), VpnBackendKind.clashMihomo);
+    expect(VpnBackendKind.fromWire('v2ray_xray'), VpnBackendKind.v2rayXray);
+    expect(VpnBackendKind.fromWire('custom_webui'), VpnBackendKind.customWebUi);
+    expect(VpnBackendKind.fromWire('other'), VpnBackendKind.clashMihomo);
   });
 
   test('Rust core bridge mirror enforces backoff and call pinning', () {
