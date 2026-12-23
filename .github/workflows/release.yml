@@ -190,10 +190,36 @@ jobs:
           name: OmniSIM-Desktop-Windows-x64.zip
           path: OmniSIM-Desktop-Windows-x64.zip
 
+  rust-openwrt:
+    name: Build OpenWrt Static Binary (x86_64 musl)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install musl-tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: Build static omnisim-daemon (musl)
+        working-directory: adapters/debian/omnisim-daemon
+        run: cargo build --release --target x86_64-unknown-linux-musl
+      - name: Package OpenWrt tar.gz
+        run: |
+          mkdir -p dist-openwrt
+          cp adapters/debian/omnisim-daemon/target/x86_64-unknown-linux-musl/release/omnisim-daemon dist-openwrt/
+          cp adapters/openwrt/files/omnisim.init dist-openwrt/
+          cp adapters/openwrt/files/omnisim.config dist-openwrt/
+          chmod +x dist-openwrt/omnisim-daemon dist-openwrt/omnisim.init
+          tar -czf OmniSIM-openwrt-x86_64-musl.tar.gz -C dist-openwrt .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmniSIM-openwrt-x86_64-musl.tar.gz
+          path: OmniSIM-openwrt-x86_64-musl.tar.gz
+
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [android-apk, ios-ipa, rust-linux, rust-macos, rust-windows, desktop-linux, desktop-macos, desktop-windows]
+    needs: [android-apk, ios-ipa, rust-linux, rust-macos, rust-windows, rust-openwrt, desktop-linux, desktop-macos, desktop-windows]
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: write
@@ -211,6 +237,7 @@ jobs:
             release-assets/OmniSIM-Desktop-macOS.zip
             release-assets/OmniSIM-Desktop-Windows-x64.zip
             release-assets/OmniSIM-linux-x86_64.tar.gz
+            release-assets/OmniSIM-openwrt-x86_64-musl.tar.gz
             release-assets/OmniSIM-macos-libomnisim_ffi.dylib
             release-assets/OmniSIM-windows-omnisim_ffi.dll
           generate_release_notes: true
