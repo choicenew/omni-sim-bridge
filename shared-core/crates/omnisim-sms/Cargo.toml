@@ -2,7 +2,7 @@
 name = "omnisim-sms"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-OmniSIM-Noncommercial"
 description = "Zero-dependency multi-SIM SMS model, cross-node deduplication, OTP extraction (EN/ZH/FA), and JSON backup for OmniSIM Bridge"
 
 [dependencies]

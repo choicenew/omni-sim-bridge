@@ -1,6 +1,6 @@
 # Android Agent (SIM Holder)
 
-MIT-licensed Kotlin scaffold for the OmniSIM Bridge Android SIM holder. It aligns with `core-kotlin` (`io.omnisim.core`) and can run alongside existing `gsm2sip-client-android` (Madoka, MIT) deployments.
+source-available noncommercial Kotlin scaffold for the OmniSIM Bridge Android SIM holder. It aligns with `core-kotlin` (`io.omnisim.core`) and can run alongside existing `gsm2sip-client-android` (Madoka, MIT) deployments.
 
 ## Architecture
 

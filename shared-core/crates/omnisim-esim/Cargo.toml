@@ -2,7 +2,7 @@
 name = "omnisim-esim"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-OmniSIM-Noncommercial"
 description = "Zero-dependency lpac CLI command builder, JSON output parser, and eSIM profile manager for OmniSIM Bridge"
 
 [dependencies]

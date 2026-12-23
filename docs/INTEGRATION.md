@@ -1,16 +1,16 @@
 # OmniSIM Bridge Integration Guide
 
-This document explains how **OmniSIM Bridge** unifies concepts from open-source SIM-bridging projects into a single, **100% MIT-licensed** architecture.
+This document explains how **OmniSIM Bridge** unifies concepts from open-source SIM-bridging projects into a single **source-available, noncommercial** architecture (all original rights reserved to `choicenew`).
 
 ## 1. License Hygiene
 
-OmniSIM Bridge is distributed exclusively under the [MIT License](../LICENSE).
+OmniSIM Bridge original code is distributed under the [OmniSIM Bridge Source-Available Noncommercial License](../LICENSE) (all commercial rights reserved to `choicenew`). Third-party components retain their original licenses as listed in `NOTICE`.
 
 - **Tether (MIT)** — Inspiration for BLE GATT direct-link patterns, QR-code pairing flows, E2EE session establishment (P-256 ECDH + HKDF-SHA256 + AES-256-GCM), and iOS CallKit / Live Activities ergonomics.
 - **Madoka / `gsm2sip-client-android` (MIT)** — Inspiration for Android Telecom integration, dual-SIM slot handling, Shizuku `UserService` call-audio interception (`TYPE_TELEPHONY`), and SIP/SDP gateway semantics.
 - **Clean-room VoWLAN / Remote Relay designs** — Independently specified wire protocol (`protocol/PROTOCOL.md`), length-prefixed TCP/TLS framing with HMAC-SHA256 authentication, and a zero-dependency Cloudflare Workers relay (`relay-worker/`) for signaling and PushKit/APNs wake notifications.
 
-> **Important:** No noncommercial or restrictively licensed code (including any noncommercial AirSIM code) is copied or vendored anywhere in this repository. All source files, schemas, and specifications are clean-room implementations authored under MIT.
+> **Important:** No noncommercial or restrictively licensed code (including any noncommercial AirSIM code) is copied or vendored anywhere in this repository. All source files, schemas, and specifications are original implementations authored under the OmniSIM Bridge Source-Available Noncommercial License.
 
 ## 2. Architecture Overview
 

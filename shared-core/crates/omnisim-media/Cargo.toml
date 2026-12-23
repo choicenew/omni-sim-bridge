@@ -2,7 +2,7 @@
 name = "omnisim-media"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-OmniSIM-Noncommercial"
 description = "Real xphone 0.6.0 SIP/RTP media integration wrappers for OmniSIM Bridge"
 
 [dependencies]

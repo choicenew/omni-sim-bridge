@@ -1,4 +1,4 @@
-// MIT License — Copyright (c) 2026 OmniSIM Contributors
+// OmniSIM Bridge Source-Available Noncommercial License — Copyright (c) 2026 choicenew. All rights reserved.
 
 /// Supported OmniSIM transport backends matching `protocol/schema/envelope.json`.
 enum TransportKind {

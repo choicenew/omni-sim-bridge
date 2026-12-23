@@ -1,7 +1,7 @@
 /**
  * OmniSIM Relay Worker (Cloudflare Workers)
  * Lightweight stateless signaling & PushKit/APNs wake endpoint.
- * MIT-licensed, zero external runtime dependencies.
+ * source-available noncommercial, zero external runtime dependencies.
  * Deploy with your own Cloudflare account, KV/Durable Objects, and APNs credentials.
  */
 

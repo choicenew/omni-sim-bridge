@@ -2,7 +2,7 @@
 name = "omnisim-core"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-OmniSIM-Noncommercial"
 description = "Zero-dependency Rust core protocol, framing, and SIP bridge for OmniSIM Bridge"
 
 [dependencies]

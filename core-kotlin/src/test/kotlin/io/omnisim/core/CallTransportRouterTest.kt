@@ -1,5 +1,5 @@
 /*
- * MIT License
+ * OmniSIM Bridge Source-Available Noncommercial License
  *
  * Copyright (c) 2026 OmniSIM Bridge Contributors
  */
