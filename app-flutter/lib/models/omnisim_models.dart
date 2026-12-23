@@ -382,6 +382,148 @@ enum VpnBackendKind {
   }
 }
 
+/// Device role within an OmniSIM pairing topology (matches `omnisim-core::pairing`).
+enum DeviceRole {
+  simHolder('sim_holder', 'SIM Holder'),
+  primary('primary', 'Primary'),
+  client('client', 'Client');
+
+  const DeviceRole(this.wireValue, this.label);
+  final String wireValue;
+  final String label;
+
+  static DeviceRole? tryFromWire(String value) {
+    for (final role in DeviceRole.values) {
+      if (role.wireValue == value) return role;
+    }
+    return null;
+  }
+
+  static DeviceRole fromWire(String value) {
+    return tryFromWire(value) ?? DeviceRole.client;
+  }
+}
+
+/// Where the active SIP registrar / server runs.
+enum SipServerMode {
+  localSimHolder('local_sim_holder', 'Local SimHolder'),
+  externalPbx('external_pbx', 'External PBX'),
+  relayFallback('relay_fallback', 'Cloud Relay');
+
+  const SipServerMode(this.wireValue, this.label);
+  final String wireValue;
+  final String label;
+
+  static SipServerMode fromWire(String value) {
+    return SipServerMode.values.firstWhere(
+      (m) => m.wireValue == value,
+      orElse: () => SipServerMode.localSimHolder,
+    );
+  }
+}
+
+/// Parsed representation of an `omnisim://pair?...` link matching `omnisim-core`.
+class PairingBundle {
+  const PairingBundle({
+    required this.host,
+    required this.port,
+    required this.code,
+    required this.role,
+    required this.deviceId,
+    required this.pubkeyB64,
+    required this.token,
+    required this.expiresAtMs,
+    this.sipListen,
+  });
+
+  final String host;
+  final int port;
+  final String code;
+  final DeviceRole role;
+  final String deviceId;
+  final String pubkeyB64;
+  final String token;
+  final int expiresAtMs;
+  final String? sipListen;
+}
+
+/// Serializes [bundle] into an `omnisim://pair?...` URI.
+String buildPairingUri(PairingBundle bundle) {
+  final params = <String, String>{
+    'host': bundle.host,
+    'port': '${bundle.port}',
+    'code': bundle.code,
+    'role': bundle.role.wireValue,
+    'device_id': bundle.deviceId,
+    'pubkey_b64': bundle.pubkeyB64,
+    'token': bundle.token,
+    'expires_at_ms': '${bundle.expiresAtMs}',
+    if (bundle.sipListen != null && bundle.sipListen!.isNotEmpty)
+      'sip_listen': bundle.sipListen!,
+  };
+  return Uri(scheme: 'omnisim', host: 'pair', queryParameters: params).toString();
+}
+
+/// Parses an `omnisim://pair?...` URI into a [PairingBundle].
+///
+/// Throws a [FormatException] when the scheme, host, required fields, port,
+/// 6-digit code, or role are invalid.
+PairingBundle parsePairingUri(String rawUri) {
+  final uri = Uri.tryParse(rawUri.trim());
+  if (uri == null || uri.scheme != 'omnisim' || uri.host != 'pair') {
+    throw const FormatException('Invalid pairing URI scheme or host');
+  }
+
+  final q = uri.queryParameters;
+  String requireField(String key) {
+    final value = q[key];
+    if (value == null || value.isEmpty) {
+      throw FormatException('Missing required pairing field: $key');
+    }
+    return value;
+  }
+
+  final host = requireField('host');
+  final portRaw = requireField('port');
+  final port = int.tryParse(portRaw);
+  if (port == null || port < 1 || port > 65535) {
+    throw const FormatException('Invalid pairing port');
+  }
+
+  final code = requireField('code');
+  if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+    throw const FormatException('Pairing code must be exactly 6 ASCII digits');
+  }
+
+  final roleRaw = requireField('role');
+  final role = DeviceRole.tryFromWire(roleRaw);
+  if (role == null) {
+    throw FormatException('Invalid device role: $roleRaw');
+  }
+
+  final deviceId = requireField('device_id');
+  final pubkeyB64 = requireField('pubkey_b64');
+  final token = requireField('token');
+  final expiresRaw = requireField('expires_at_ms');
+  final expiresAtMs = int.tryParse(expiresRaw);
+  if (expiresAtMs == null || expiresAtMs < 0) {
+    throw const FormatException('Invalid expires_at_ms value');
+  }
+
+  final sipListen = q['sip_listen'];
+  return PairingBundle(
+    host: host,
+    port: port,
+    code: code,
+    role: role,
+    deviceId: deviceId,
+    pubkeyB64: pubkeyB64,
+    token: token,
+    expiresAtMs: expiresAtMs,
+    sipListen: (sipListen != null && sipListen.isNotEmpty) ? sipListen : null,
+  );
+}
+
 /// Top-level immutable UI state for the OmniSIM Bridge client.
 class OmniSimBridgeState {
   const OmniSimBridgeState({
@@ -421,6 +563,9 @@ class OmniSimBridgeState {
     this.vpnBackend = VpnBackendKind.clashMihomo,
     this.vpnControllerUrl = 'http://127.0.0.1:9090',
     this.notificationsEnabled = true,
+    this.deviceRole = DeviceRole.primary,
+    this.sipServerMode = SipServerMode.localSimHolder,
+    this.localSipListenAddr = '0.0.0.0:5060',
   });
 
   final bool isConnected;
@@ -448,6 +593,9 @@ class OmniSimBridgeState {
   final VpnBackendKind vpnBackend;
   final String vpnControllerUrl;
   final bool notificationsEnabled;
+  final DeviceRole deviceRole;
+  final SipServerMode sipServerMode;
+  final String localSipListenAddr;
 
   OmniSimBridgeState copyWith({
     bool? isConnected,
@@ -471,6 +619,9 @@ class OmniSimBridgeState {
     VpnBackendKind? vpnBackend,
     String? vpnControllerUrl,
     bool? notificationsEnabled,
+    DeviceRole? deviceRole,
+    SipServerMode? sipServerMode,
+    String? localSipListenAddr,
   }) {
     return OmniSimBridgeState(
       isConnected: isConnected ?? this.isConnected,
@@ -498,6 +649,9 @@ class OmniSimBridgeState {
       vpnBackend: vpnBackend ?? this.vpnBackend,
       vpnControllerUrl: vpnControllerUrl ?? this.vpnControllerUrl,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      deviceRole: deviceRole ?? this.deviceRole,
+      sipServerMode: sipServerMode ?? this.sipServerMode,
+      localSipListenAddr: localSipListenAddr ?? this.localSipListenAddr,
     );
   }
 
@@ -514,6 +668,9 @@ class OmniSimBridgeState {
       vpnBackend: VpnBackendKind.clashMihomo,
       vpnControllerUrl: 'http://127.0.0.1:9090',
       notificationsEnabled: true,
+      deviceRole: DeviceRole.primary,
+      sipServerMode: SipServerMode.localSimHolder,
+      localSipListenAddr: '0.0.0.0:5060',
       sipEnabled: true,
       wifiSipSync: true,
       hotspotActive: false,

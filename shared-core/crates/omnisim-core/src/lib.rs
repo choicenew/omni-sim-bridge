@@ -1,6 +1,8 @@
 //! Zero-dependency core protocol, BLE framing, SIP bridge, and transport helpers
 //! for OmniSIM Bridge.
 
+pub mod pairing;
+
 pub mod protocol {
     use std::collections::HashMap;
 

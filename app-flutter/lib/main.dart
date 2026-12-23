@@ -52,6 +52,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
   late final TextEditingController _ipv4Controller;
   late final TextEditingController _portController;
   late final TextEditingController _pairingCodeController;
+  late final TextEditingController _pairingLinkController;
 
   @override
   void initState() {
@@ -63,6 +64,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     );
     _pairingCodeController =
         TextEditingController(text: _state.voWifiStatus.pairingCode);
+    _pairingLinkController = TextEditingController();
   }
 
   @override
@@ -70,6 +72,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     _ipv4Controller.dispose();
     _portController.dispose();
     _pairingCodeController.dispose();
+    _pairingLinkController.dispose();
     super.dispose();
   }
 
@@ -148,6 +151,65 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('VoWLAN pairing updated: $ipv4:$port')),
+    );
+  }
+
+  void _importPairingLink() {
+    final raw = _pairingLinkController.text.trim();
+    try {
+      final bundle = parsePairingUri(raw);
+      _ipv4Controller.text = bundle.host;
+      _portController.text = '${bundle.port}';
+      _pairingCodeController.text = bundle.code;
+      setState(() {
+        _state = _state.copyWith(
+          deviceRole: bundle.role,
+          voWifiStatus: _state.voWifiStatus.copyWith(
+            available: true,
+            registered: true,
+            ipv4: bundle.host,
+            port: bundle.port,
+            pairingCode: bundle.code,
+          ),
+          localSipListenAddr: bundle.sipListen ?? _state.localSipListenAddr,
+        );
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Imported pairing link: ${bundle.host}:${bundle.port} (${bundle.role.label})',
+          ),
+        ),
+      );
+    } on FormatException catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Invalid pairing link: ${e.message}')),
+      );
+    }
+  }
+
+  void _copyPairingLink() {
+    final voWifi = _state.voWifiStatus;
+    final bundle = PairingBundle(
+      host: voWifi.ipv4.isEmpty ? '127.0.0.1' : voWifi.ipv4,
+      port: voWifi.port > 0 ? voWifi.port : 5060,
+      code: RegExp(r'^\d{6}$').hasMatch(voWifi.pairingCode)
+          ? voWifi.pairingCode
+          : '000000',
+      role: _state.deviceRole,
+      deviceId: 'omnisim-client',
+      pubkeyB64: 'DEMO_PUBKEY_B64',
+      token: 'demo-token',
+      expiresAtMs: DateTime.now().millisecondsSinceEpoch + 300000,
+      sipListen: _state.sipServerMode == SipServerMode.localSimHolder
+          ? _state.localSipListenAddr
+          : null,
+    );
+    final uri = buildPairingUri(bundle);
+    _pairingLinkController.text = uri;
+    Clipboard.setData(ClipboardData(text: uri));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Pairing link copied to clipboard')),
     );
   }
 
@@ -704,6 +766,29 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                         );
                       }).toList(),
                     ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _state.sipServerMode == SipServerMode.localSimHolder
+                          ? 'SIP Server Location: ${_state.sipServerMode.label} (${_state.localSipListenAddr})'
+                          : 'SIP Server Location: ${_state.sipServerMode.label}',
+                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: SipServerMode.values.map((mode) {
+                        return ChoiceChip(
+                          key: ValueKey<String>('sip-mode-${mode.wireValue}'),
+                          label: Text(mode.label, style: const TextStyle(fontSize: 12)),
+                          selected: _state.sipServerMode == mode,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) => setState(
+                            () => _state = _state.copyWith(sipServerMode: mode),
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ],
                 ),
               ),
@@ -838,6 +923,62 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             ),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Device Role: ${_state.deviceRole.label}',
+                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: DeviceRole.values.map((role) {
+                        return ChoiceChip(
+                          key: ValueKey<String>('role-${role.wireValue}'),
+                          label: Text(role.label, style: const TextStyle(fontSize: 12)),
+                          selected: _state.deviceRole == role,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) => setState(
+                            () => _state = _state.copyWith(deviceRole: role),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const ValueKey<String>('pairing-link-input'),
+                controller: _pairingLinkController,
+                decoration: const InputDecoration(
+                  labelText: 'Paste Pairing Link (omnisim://pair?...)',
+                  hintText: 'omnisim://pair?host=...',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: _importPairingLink,
+                    icon: const Icon(Icons.download_outlined, size: 18),
+                    label: const Text('Import'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: _copyPairingLink,
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('Copy Link'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: _ipv4Controller,
                 keyboardType: TextInputType.number,

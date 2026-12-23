@@ -1,3 +1,8 @@
+// OmniSIM Bridge Source-Available Noncommercial License
+// Copyright (c) 2026 choicenew. All rights reserved.
+// Noncommercial use only. Commercial rights reserved exclusively to choicenew.
+// See LICENSE in the repository root for full terms.
+
 use std::env;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -48,6 +53,7 @@ impl NetworkMode {
 struct DaemonConfig {
     mode: TransportKind,
     sip_enabled: bool,
+    sip_listen: String,
     network_mode: NetworkMode,
     lpac_bin: String,
 }
@@ -57,6 +63,7 @@ impl Default for DaemonConfig {
         Self {
             mode: TransportKind::VoWlan,
             sip_enabled: true,
+            sip_listen: "0.0.0.0:5060".to_string(),
             network_mode: NetworkMode::Auto,
             lpac_bin: "lpac".to_string(),
         }
@@ -115,6 +122,22 @@ where
             other if other.starts_with("--sip-enabled=") => {
                 let value = &other["--sip-enabled=".len()..];
                 cfg.sip_enabled = parse_bool(value)?;
+            }
+            "--sip-listen" => {
+                let value = iter.next().ok_or_else(|| {
+                    "Missing value for --sip-listen (expected <addr:port>)".to_string()
+                })?;
+                if value.is_empty() {
+                    return Err("Value for --sip-listen cannot be empty".to_string());
+                }
+                cfg.sip_listen = value;
+            }
+            other if other.starts_with("--sip-listen=") => {
+                let value = &other["--sip-listen=".len()..];
+                if value.is_empty() {
+                    return Err("Value for --sip-listen cannot be empty".to_string());
+                }
+                cfg.sip_listen = value.to_string();
             }
             "--network-mode" => {
                 let value = iter.next().ok_or_else(|| {
@@ -183,9 +206,10 @@ fn json_escape(input: &str) -> String {
 fn format_health_json(cfg: &DaemonConfig, ts_secs: u64, self_test_ok: bool) -> String {
     let status = if self_test_ok { "ok" } else { "degraded" };
     let hotspot_ready = cfg.network_mode.hotspot_ready();
+    let sip_listen = json_escape(&cfg.sip_listen);
     let lpac_bin = json_escape(&cfg.lpac_bin);
     format!(
-        "{{\"status\":\"{status}\",\"service\":\"omnisim-daemon\",\"version\":\"{DAEMON_VERSION}\",\"mode\":\"{}\",\"sip_enabled\":{},\"network_mode\":\"{}\",\"hotspot_ready\":{hotspot_ready},\"lpac_bin\":\"{lpac_bin}\",\"timestamp\":{ts_secs},\"core_self_test\":{self_test_ok}}}",
+        "{{\"status\":\"{status}\",\"service\":\"omnisim-daemon\",\"version\":\"{DAEMON_VERSION}\",\"mode\":\"{}\",\"sip_enabled\":{},\"sip_listen\":\"{sip_listen}\",\"network_mode\":\"{}\",\"hotspot_ready\":{hotspot_ready},\"lpac_bin\":\"{lpac_bin}\",\"timestamp\":{ts_secs},\"core_self_test\":{self_test_ok}}}",
         cfg.mode.wire_name(),
         cfg.sip_enabled,
         cfg.network_mode.wire_name()
@@ -279,9 +303,10 @@ fn run_self_test(cfg: &DaemonConfig) -> Result<String, String> {
     }
 
     Ok(format!(
-        "self-test OK (mode={}, sip_enabled={}, network_mode={}, lpac_bin={}, router=pin/validate/release, ble_chunks={}, sip=INVITE+SDP, backoff={}..{}ms)",
+        "self-test OK (mode={}, sip_enabled={}, sip_listen={}, network_mode={}, lpac_bin={}, router=pin/validate/release, ble_chunks={}, sip=INVITE+SDP, backoff={}..{}ms)",
         mode.wire_name(),
         cfg.sip_enabled,
+        cfg.sip_listen,
         cfg.network_mode.wire_name(),
         cfg.lpac_bin,
         chunks.len(),
@@ -297,6 +322,7 @@ fn print_help() {
          Options:\n\
            --mode <vowlan|relay|sip|ble>                Active transport mode (default: vowlan)\n\
            --sip-enabled <true|false>                   Enable optional local SIP server (default: true)\n\
+           --sip-listen <addr:port>                     Local SIP registrar listen address (default: 0.0.0.0:5060)\n\
            --network-mode <auto|wifi|cellular|hotspot>  Preferred routing policy (default: auto)\n\
            --lpac-bin <path>                            Path to external lpac binary (default: lpac)\n\
            --health                                     Print JSON health status for systemd/procd\n\
@@ -346,9 +372,10 @@ fn main() -> ExitCode {
         Command::Run(cfg) => match run_self_test(&cfg) {
             Ok(summary) => {
                 println!(
-                    "omnisim-daemon {DAEMON_VERSION} starting in mode={} sip_enabled={} network_mode={} lpac_bin={}",
+                    "omnisim-daemon {DAEMON_VERSION} starting in mode={} sip_enabled={} sip_listen={} network_mode={} lpac_bin={}",
                     cfg.mode.wire_name(),
                     cfg.sip_enabled,
+                    cfg.sip_listen,
                     cfg.network_mode.wire_name(),
                     cfg.lpac_bin
                 );
@@ -386,6 +413,8 @@ mod tests {
                 "--health".into(),
                 "--sip-enabled".into(),
                 "false".into(),
+                "--sip-listen".into(),
+                "192.168.43.1:5060".into(),
                 "--network-mode".into(),
                 "wifi".into(),
                 "--lpac-bin".into(),
@@ -395,6 +424,7 @@ mod tests {
             Command::Health(DaemonConfig {
                 mode: TransportKind::VoWlan,
                 sip_enabled: false,
+                sip_listen: "192.168.43.1:5060".to_string(),
                 network_mode: NetworkMode::Wifi,
                 lpac_bin: "/usr/local/bin/lpac".to_string(),
             })
@@ -404,6 +434,7 @@ mod tests {
                 "--self-test".into(),
                 "--mode=ble".into(),
                 "--sip-enabled=false".into(),
+                "--sip-listen=127.0.0.1:5060".into(),
                 "--network-mode=hotspot".into(),
                 "--lpac-bin=/opt/lpac".into(),
             ])
@@ -411,6 +442,7 @@ mod tests {
             Command::SelfTest(DaemonConfig {
                 mode: TransportKind::Ble,
                 sip_enabled: false,
+                sip_listen: "127.0.0.1:5060".to_string(),
                 network_mode: NetworkMode::Hotspot,
                 lpac_bin: "/opt/lpac".to_string(),
             })
@@ -425,6 +457,7 @@ mod tests {
         );
         assert!(parse_args(vec!["--mode".into(), "invalid".into()]).is_err());
         assert!(parse_args(vec!["--sip-enabled".into(), "maybe".into()]).is_err());
+        assert!(parse_args(vec!["--sip-listen".into(), "".into()]).is_err());
         assert!(parse_args(vec!["--network-mode".into(), "bluetooth".into()]).is_err());
         assert!(parse_args(vec!["--lpac-bin".into(), "".into()]).is_err());
         assert!(parse_args(vec!["--bogus".into()]).is_err());
@@ -437,6 +470,7 @@ mod tests {
         assert!(json.contains("\"status\":\"ok\""));
         assert!(json.contains("\"mode\":\"vowlan\""));
         assert!(json.contains("\"sip_enabled\":true"));
+        assert!(json.contains("\"sip_listen\":\"0.0.0.0:5060\""));
         assert!(json.contains("\"network_mode\":\"auto\""));
         assert!(json.contains("\"hotspot_ready\":true"));
         assert!(json.contains("\"lpac_bin\":\"lpac\""));
@@ -446,11 +480,13 @@ mod tests {
         let wifi_cfg = DaemonConfig {
             mode: TransportKind::VoWlan,
             sip_enabled: false,
+            sip_listen: "192.168.43.1:5060".to_string(),
             network_mode: NetworkMode::Wifi,
             lpac_bin: "/usr/local/bin/lpac".to_string(),
         };
         let wifi_json = format_health_json(&wifi_cfg, 1700000001, true);
         assert!(wifi_json.contains("\"sip_enabled\":false"));
+        assert!(wifi_json.contains("\"sip_listen\":\"192.168.43.1:5060\""));
         assert!(wifi_json.contains("\"network_mode\":\"wifi\""));
         assert!(wifi_json.contains("\"hotspot_ready\":false"));
         assert!(wifi_json.contains("\"lpac_bin\":\"/usr/local/bin/lpac\""));
@@ -458,6 +494,7 @@ mod tests {
         let cell_cfg = DaemonConfig {
             mode: TransportKind::Relay,
             sip_enabled: false,
+            sip_listen: "0.0.0.0:5060".to_string(),
             network_mode: NetworkMode::Cellular,
             lpac_bin: "lpac".to_string(),
         };
@@ -468,10 +505,12 @@ mod tests {
         let hotspot_cfg = DaemonConfig {
             mode: TransportKind::VoWlan,
             sip_enabled: true,
+            sip_listen: "192.168.43.1:5060".to_string(),
             network_mode: NetworkMode::Hotspot,
             lpac_bin: "/opt/lpac".to_string(),
         };
         let hotspot_json = format_health_json(&hotspot_cfg, 1700000003, true);
+        assert!(hotspot_json.contains("\"sip_listen\":\"192.168.43.1:5060\""));
         assert!(hotspot_json.contains("\"network_mode\":\"hotspot\""));
         assert!(hotspot_json.contains("\"hotspot_ready\":true"));
         assert!(hotspot_json.contains("\"lpac_bin\":\"/opt/lpac\""));
@@ -489,7 +528,8 @@ mod tests {
                 mode,
                 ..DaemonConfig::default()
             };
-            assert!(run_self_test(&cfg).is_ok(), "self-test failed for {mode:?}");
+            let summary = run_self_test(&cfg).expect("self-test should pass");
+            assert!(summary.contains("sip_listen=0.0.0.0:5060"));
         }
     }
 }

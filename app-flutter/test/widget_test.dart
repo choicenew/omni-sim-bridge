@@ -131,6 +131,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hotspot Upstream: Cellular'), findsOneWidget);
 
+    // Verify default SIP Server Location and switch modes
+    expect(find.text('SIP Server Location: Local SimHolder (0.0.0.0:5060)'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('sip-mode-external_pbx')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('sip-mode-external_pbx')));
+    await tester.pumpAndSettle();
+    expect(find.text('SIP Server Location: External PBX'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('sip-mode-relay_fallback')));
+    await tester.pumpAndSettle();
+    expect(find.text('SIP Server Location: Cloud Relay'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('sip-mode-local_sim_holder')));
+    await tester.pumpAndSettle();
+    expect(find.text('SIP Server Location: Local SimHolder (0.0.0.0:5060)'), findsOneWidget);
+
     // Toggle optional Local SIP off, then back on
     await tester.scrollUntilVisible(find.text('Enable Local SIP (Optional)'), -200);
     await tester.ensureVisible(find.text('Enable Local SIP (Optional)'));
@@ -176,6 +190,54 @@ void main() {
       find.text('Paused (Android NotificationListenerService)'),
       findsOneWidget,
     );
+
+    // Expand VoWLAN / Tailscale Pairing card, switch DeviceRole, import pairing link
+    await tester.scrollUntilVisible(find.text('VoWLAN / Tailscale Pairing'), 200);
+    await tester.ensureVisible(find.text('VoWLAN / Tailscale Pairing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('VoWLAN / Tailscale Pairing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Device Role: Primary'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('role-sim_holder')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('role-sim_holder')));
+    await tester.pumpAndSettle();
+    expect(find.text('Device Role: SIM Holder'), findsOneWidget);
+
+    final importUri = buildPairingUri(
+      const PairingBundle(
+        host: '192.168.43.1',
+        port: 7443,
+        code: '654321',
+        role: DeviceRole.client,
+        deviceId: 'win-desktop-01',
+        pubkeyB64: 'abc+def/ghi=',
+        token: 'tok-xyz',
+        expiresAtMs: 1900000000000,
+        sipListen: '192.168.43.1:5060',
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('pairing-link-input')),
+      importUri,
+    );
+    await tester.ensureVisible(find.text('Import'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(find.text('Device Role: Client'), findsOneWidget);
+    expect(find.textContaining('192.168.43.1:7443'), findsWidgets);
+    ScaffoldMessenger.of(tester.element(find.text('VoWLAN / Tailscale Pairing')))
+        .clearSnackBars();
+    await tester.scrollUntilVisible(
+      find.text('VoWLAN / Tailscale Pairing'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('VoWLAN / Tailscale Pairing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('VoWLAN / Tailscale Pairing'));
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
     expect(find.text('VoWLAN / Tailscale Pairing'), findsOneWidget);
@@ -312,6 +374,59 @@ void main() {
     expect(VpnBackendKind.fromWire('v2ray_xray'), VpnBackendKind.v2rayXray);
     expect(VpnBackendKind.fromWire('custom_webui'), VpnBackendKind.customWebUi);
     expect(VpnBackendKind.fromWire('other'), VpnBackendKind.clashMihomo);
+
+    expect(DeviceRole.fromWire('sim_holder'), DeviceRole.simHolder);
+    expect(DeviceRole.fromWire('primary'), DeviceRole.primary);
+    expect(DeviceRole.fromWire('client'), DeviceRole.client);
+    expect(SipServerMode.fromWire('external_pbx'), SipServerMode.externalPbx);
+    expect(SipServerMode.fromWire('relay_fallback'), SipServerMode.relayFallback);
+  });
+
+  test('buildPairingUri and parsePairingUri round-trip and validate fields', () {
+    const bundle = PairingBundle(
+      host: '100.64.12.8',
+      port: 5060,
+      code: '482910',
+      role: DeviceRole.simHolder,
+      deviceId: 'pixel-9-pro',
+      pubkeyB64: 'k+9x/abc==',
+      token: 'secret token=1',
+      expiresAtMs: 1893456000000,
+      sipListen: '0.0.0.0:5060',
+    );
+    final uri = buildPairingUri(bundle);
+    expect(uri, startsWith('omnisim://pair?'));
+
+    final parsed = parsePairingUri(uri);
+    expect(parsed.host, bundle.host);
+    expect(parsed.port, bundle.port);
+    expect(parsed.code, bundle.code);
+    expect(parsed.role, bundle.role);
+    expect(parsed.deviceId, bundle.deviceId);
+    expect(parsed.pubkeyB64, bundle.pubkeyB64);
+    expect(parsed.token, bundle.token);
+    expect(parsed.expiresAtMs, bundle.expiresAtMs);
+    expect(parsed.sipListen, bundle.sipListen);
+
+    expect(() => parsePairingUri('https://pair?host=1.2.3.4'), throwsFormatException);
+    expect(
+      () => parsePairingUri(
+        'omnisim://pair?host=1.2.3.4&port=99999&code=123456&role=client&device_id=d&pubkey_b64=p&token=t&expires_at_ms=1',
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => parsePairingUri(
+        'omnisim://pair?host=1.2.3.4&port=5060&code=12ab&role=client&device_id=d&pubkey_b64=p&token=t&expires_at_ms=1',
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => parsePairingUri(
+        'omnisim://pair?host=1.2.3.4&port=5060&code=123456&role=admin&device_id=d&pubkey_b64=p&token=t&expires_at_ms=1',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('Rust core bridge mirror enforces backoff and call pinning', () {
