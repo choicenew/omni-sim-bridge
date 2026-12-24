@@ -330,14 +330,17 @@ fn run_server(cfg: DaemonConfig) -> Result<(), String> {
     let summary = run_self_test(&cfg)?;
     let mut state = match DaemonState::load_from_file(&cfg.state_file) {
         Ok(Some(loaded)) => loaded,
-        Ok(None) => DaemonState::default(),
+        Ok(None) => {
+            let mut initial = DaemonState::default();
+            initial.mode = cfg.mode;
+            initial.sip_enabled = cfg.sip_enabled;
+            initial.network_mode = cfg.network_mode;
+            initial.lpac_bin = cfg.lpac_bin.clone();
+            initial
+        }
         Err(e) => return Err(format!("failed to load {}: {e}", cfg.state_file.display())),
     };
-    state.mode = cfg.mode;
-    state.sip_enabled = cfg.sip_enabled;
     state.sip_listen = cfg.sip_listen.clone();
-    state.network_mode = cfg.network_mode;
-    state.lpac_bin = cfg.lpac_bin.clone();
 
     let ctx = AppContext::new(state, cfg.state_file.clone());
     let server =
