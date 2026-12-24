@@ -2,7 +2,9 @@
 //! for OmniSIM Bridge.
 
 pub mod modules;
+pub mod call_audio_gate;
 pub mod pairing;
+pub mod sim_guard;
 
 pub mod protocol {
     use std::collections::HashMap;

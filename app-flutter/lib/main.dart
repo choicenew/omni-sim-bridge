@@ -93,6 +93,19 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
 
   Future<void> _placeCall(String number) async {
     if (number.isEmpty) return;
+    final slotState = _state.simSlotState(_state.activeSim);
+    if (_state.blockInactiveSimOutbound &&
+        (slotState == null || !slotState.active || !slotState.registered)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Blocked: SIM ${_state.activeSim + 1} is inactive — preventing silent fallback charge',
+          ),
+        ),
+      );
+      return;
+    }
     await _platform.dial(
       number: number,
       simSlot: _state.activeSim,
@@ -104,6 +117,16 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
         content: Text(
           'Dialing $number via SIM ${_state.activeSim + 1} (${_state.activeTransport.label})',
         ),
+      ),
+    );
+  }
+
+  Future<void> _triggerLockScreenCallSelfTest() async {
+    await _platform.answer(callId: 'self-test-5s');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Incoming call self-test armed (5s)'),
       ),
     );
   }
@@ -512,14 +535,33 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: () => _placeCall(_dialBuffer),
-              icon: const Icon(Icons.call),
-              label: const Text('Call'),
-            ),
+          Builder(
+            builder: (_) {
+              final slotState = _state.simSlotState(_state.activeSim);
+              final isBlocked = _state.blockInactiveSimOutbound &&
+                  (slotState == null || !slotState.active || !slotState.registered);
+              return Column(
+                children: [
+                  if (isBlocked)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        'SIM ${_state.activeSim + 1} inactive (${slotState?.rat ?? 'No Service'}) — outbound guarded',
+                        style: const TextStyle(fontSize: 12, color: Colors.orangeAccent),
+                      ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed: () => _placeCall(_dialBuffer),
+                      icon: Icon(isBlocked ? Icons.block : Icons.call),
+                      label: const Text('Call'),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1323,6 +1365,96 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                 subtitle: Text('Server: ${sipTrunk.server} · User: ${sipTrunk.user}'),
                 value: sipTrunk.enabled,
                 onChanged: _toggleSipTrunk,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: const Color(0xFF171C26),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            leading: const Icon(Icons.health_and_safety_outlined),
+            title: const Text('Keep-Alive & Diagnostics (PhoneLink Parity)'),
+            subtitle: Text(
+              '${_state.oemBrand.label} · ${_state.keepAliveChecklist.completedCount}/4 ready',
+            ),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Block Inactive SIM Outbound'),
+                subtitle: const Text(
+                  'Prevent silent fallback to another SIM slot',
+                ),
+                value: _state.blockInactiveSimOutbound,
+                onChanged: (val) => setState(
+                  () => _state = _state.copyWith(blockInactiveSimOutbound: val),
+                ),
+              ),
+              const Divider(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Battery Unrestricted'),
+                value: _state.keepAliveChecklist.batteryUnrestricted,
+                onChanged: (val) => setState(
+                  () => _state = _state.copyWith(
+                    keepAliveChecklist: _state.keepAliveChecklist.copyWith(
+                      batteryUnrestricted: val ?? false,
+                    ),
+                  ),
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Autostart / Background'),
+                value: _state.keepAliveChecklist.autoStart,
+                onChanged: (val) => setState(
+                  () => _state = _state.copyWith(
+                    keepAliveChecklist: _state.keepAliveChecklist.copyWith(
+                      autoStart: val ?? false,
+                    ),
+                  ),
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Lock-Screen Overlay'),
+                value: _state.keepAliveChecklist.lockScreenOverlay,
+                onChanged: (val) => setState(
+                  () => _state = _state.copyWith(
+                    keepAliveChecklist: _state.keepAliveChecklist.copyWith(
+                      lockScreenOverlay: val ?? false,
+                    ),
+                  ),
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Full-Screen Call Notification'),
+                value: _state.keepAliveChecklist.fullScreenCallNotification,
+                onChanged: (val) => setState(
+                  () => _state = _state.copyWith(
+                    keepAliveChecklist: _state.keepAliveChecklist.copyWith(
+                      fullScreenCallNotification: val ?? false,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey<String>('selftest-lockscreen-call-btn'),
+                  onPressed: _triggerLockScreenCallSelfTest,
+                  icon: const Icon(Icons.ring_volume, size: 18),
+                  label: const Text('Test Lock-Screen Call (5s)'),
+                ),
               ),
             ],
           ),

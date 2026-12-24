@@ -573,6 +573,127 @@ class AggregatedNotification {
   }
 }
 
+/// Per-slot SIM radio & registration state (matches `omnisim-core::sim_guard`).
+class SimSlotState {
+  const SimSlotState({
+    required this.slot,
+    required this.label,
+    this.phoneNumber,
+    this.iccid,
+    required this.active,
+    required this.registered,
+    this.imsRegistered = false,
+    this.wifiCalling = false,
+    this.signalDbm,
+    this.rat = 'LTE',
+  });
+
+  final int slot;
+  final String label;
+  final String? phoneNumber;
+  final String? iccid;
+  final bool active;
+  final bool registered;
+  final bool imsRegistered;
+  final bool wifiCalling;
+  final int? signalDbm;
+  final String rat;
+
+  SimSlotState copyWith({
+    int? slot,
+    String? label,
+    String? phoneNumber,
+    String? iccid,
+    bool? active,
+    bool? registered,
+    bool? imsRegistered,
+    bool? wifiCalling,
+    int? signalDbm,
+    String? rat,
+  }) {
+    return SimSlotState(
+      slot: slot ?? this.slot,
+      label: label ?? this.label,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      iccid: iccid ?? this.iccid,
+      active: active ?? this.active,
+      registered: registered ?? this.registered,
+      imsRegistered: imsRegistered ?? this.imsRegistered,
+      wifiCalling: wifiCalling ?? this.wifiCalling,
+      signalDbm: signalDbm ?? this.signalDbm,
+      rat: rat ?? this.rat,
+    );
+  }
+}
+
+/// Android OEM ROM family for keep-alive deep-link guidance (PhoneLink parity).
+enum OemBrand {
+  xiaomi('xiaomi', 'Xiaomi / HyperOS'),
+  huawei('huawei', 'Huawei / HarmonyOS'),
+  honor('honor', 'Honor / MagicOS'),
+  oppo('oppo', 'OPPO / OnePlus / realme'),
+  vivo('vivo', 'vivo / iQOO'),
+  samsung('samsung', 'Samsung / OneUI'),
+  meizu('meizu', 'Meizu / Flyme'),
+  aosp('aosp', 'AOSP / Pixel');
+
+  const OemBrand(this.wireValue, this.label);
+  final String wireValue;
+  final String label;
+
+  static OemBrand detect(String manufacturer, {String brand = ''}) {
+    final m = '$manufacturer $brand'.toLowerCase();
+    if (m.contains('xiaomi') || m.contains('redmi') || m.contains('poco')) {
+      return OemBrand.xiaomi;
+    }
+    if (m.contains('huawei')) return OemBrand.huawei;
+    if (m.contains('honor')) return OemBrand.honor;
+    if (m.contains('oppo') || m.contains('oneplus') || m.contains('realme')) {
+      return OemBrand.oppo;
+    }
+    if (m.contains('vivo') || m.contains('iqoo')) return OemBrand.vivo;
+    if (m.contains('samsung')) return OemBrand.samsung;
+    if (m.contains('meizu')) return OemBrand.meizu;
+    return OemBrand.aosp;
+  }
+}
+
+/// 4-item OEM keep-alive readiness checklist (PhoneLink parity).
+class KeepAliveChecklist {
+  const KeepAliveChecklist({
+    this.batteryUnrestricted = true,
+    this.autoStart = false,
+    this.lockScreenOverlay = true,
+    this.fullScreenCallNotification = true,
+  });
+
+  final bool batteryUnrestricted;
+  final bool autoStart;
+  final bool lockScreenOverlay;
+  final bool fullScreenCallNotification;
+
+  int get completedCount =>
+      (batteryUnrestricted ? 1 : 0) +
+      (autoStart ? 1 : 0) +
+      (lockScreenOverlay ? 1 : 0) +
+      (fullScreenCallNotification ? 1 : 0);
+
+  KeepAliveChecklist copyWith({
+    bool? batteryUnrestricted,
+    bool? autoStart,
+    bool? lockScreenOverlay,
+    bool? fullScreenCallNotification,
+  }) {
+    return KeepAliveChecklist(
+      batteryUnrestricted: batteryUnrestricted ?? this.batteryUnrestricted,
+      autoStart: autoStart ?? this.autoStart,
+      lockScreenOverlay: lockScreenOverlay ?? this.lockScreenOverlay,
+      fullScreenCallNotification:
+          fullScreenCallNotification ?? this.fullScreenCallNotification,
+    );
+  }
+}
+
 /// Top-level immutable UI state for the OmniSIM Bridge client.
 class OmniSimBridgeState {
   const OmniSimBridgeState({
@@ -616,6 +737,9 @@ class OmniSimBridgeState {
     this.deviceRole = DeviceRole.primary,
     this.sipServerMode = SipServerMode.localSimHolder,
     this.localSipListenAddr = '0.0.0.0:5060',
+    this.blockInactiveSimOutbound = true,
+    this.oemBrand = OemBrand.xiaomi,
+    this.keepAliveChecklist = const KeepAliveChecklist(),
   });
 
   final bool isConnected;
@@ -624,7 +748,7 @@ class OmniSimBridgeState {
   final bool pinningEnabled;
   final String relayEndpoint;
   final String sipDomain;
-  final List<SimSlot> simSlots;
+  final List<SimSlotState> simSlots;
   final List<CallRecord> recents;
   final List<SmsMessage> messages;
   final List<ContactItem> contacts;
@@ -647,6 +771,17 @@ class OmniSimBridgeState {
   final DeviceRole deviceRole;
   final SipServerMode sipServerMode;
   final String localSipListenAddr;
+  final bool blockInactiveSimOutbound;
+  final OemBrand oemBrand;
+  final KeepAliveChecklist keepAliveChecklist;
+
+  /// Returns the [SimSlotState] matching [slot], or `null` if unknown.
+  SimSlotState? simSlotState(int slot) {
+    for (final s in simSlots) {
+      if (s.slot == slot) return s;
+    }
+    return null;
+  }
 
   OmniSimBridgeState copyWith({
     bool? isConnected,
@@ -655,6 +790,7 @@ class OmniSimBridgeState {
     bool? pinningEnabled,
     String? relayEndpoint,
     String? sipDomain,
+    List<SimSlotState>? simSlots,
     VoWifiStatus? voWifiStatus,
     bool? lpacAvailable,
     List<EsimProfileItem>? esimProfiles,
@@ -674,6 +810,9 @@ class OmniSimBridgeState {
     DeviceRole? deviceRole,
     SipServerMode? sipServerMode,
     String? localSipListenAddr,
+    bool? blockInactiveSimOutbound,
+    OemBrand? oemBrand,
+    KeepAliveChecklist? keepAliveChecklist,
   }) {
     return OmniSimBridgeState(
       isConnected: isConnected ?? this.isConnected,
@@ -682,7 +821,7 @@ class OmniSimBridgeState {
       pinningEnabled: pinningEnabled ?? this.pinningEnabled,
       relayEndpoint: relayEndpoint ?? this.relayEndpoint,
       sipDomain: sipDomain ?? this.sipDomain,
-      simSlots: simSlots,
+      simSlots: simSlots ?? this.simSlots,
       recents: recents,
       messages: messages,
       contacts: contacts,
@@ -705,6 +844,10 @@ class OmniSimBridgeState {
       deviceRole: deviceRole ?? this.deviceRole,
       sipServerMode: sipServerMode ?? this.sipServerMode,
       localSipListenAddr: localSipListenAddr ?? this.localSipListenAddr,
+      blockInactiveSimOutbound:
+          blockInactiveSimOutbound ?? this.blockInactiveSimOutbound,
+      oemBrand: oemBrand ?? this.oemBrand,
+      keepAliveChecklist: keepAliveChecklist ?? this.keepAliveChecklist,
     );
   }
 
@@ -821,8 +964,30 @@ class OmniSimBridgeState {
         enabled: true,
       ),
       simSlots: [
-        SimSlot(index: 0, label: 'SIM 1', carrier: 'Carrier A', number: '+1 555 010 0001'),
-        SimSlot(index: 1, label: 'SIM 2', carrier: 'Carrier B', number: '+1 555 010 0002'),
+        SimSlotState(
+          slot: 0,
+          label: 'SIM 1',
+          phoneNumber: '+1 555 010 0001',
+          iccid: '89014103211118510720',
+          active: true,
+          registered: true,
+          imsRegistered: true,
+          wifiCalling: true,
+          signalDbm: -85,
+          rat: '5G',
+        ),
+        SimSlotState(
+          slot: 1,
+          label: 'SIM 2',
+          phoneNumber: '+1 555 010 0002',
+          iccid: '89860089162044510991',
+          active: false,
+          registered: false,
+          imsRegistered: false,
+          wifiCalling: false,
+          signalDbm: null,
+          rat: 'No Service',
+        ),
       ],
       recents: [
         CallRecord(

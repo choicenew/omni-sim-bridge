@@ -45,3 +45,7 @@ from other sites.
 LGPL note: spake2-android is used as an unmodified library. If you distribute an APK built from this project, the
 LGPL-3.0 applies to that component: provide its source (https://github.com/MuntashirAkon/spake2-java) and allow it
 to be replaced, for example by pointing to this repository's build instructions.
+
+OmniSIM Bridge Reference Patterns (Wave 12):
+- `shellus/phonelink` (MIT License) — architectural patterns adapted cleanly for SIM slot guarding, exact call-state audio gating, OEM keep-alive deep-links, process exit diagnostics, 15-minute watchdog JobService, STK eSIM switch safety flow, Docker Compose packaging, and USB `adb` host activation helper.
+

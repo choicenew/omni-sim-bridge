@@ -70,6 +70,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(spy.dialedNumbers, contains('123@0:vowlan'));
 
+    // Switch to inactive SIM 2 and verify outbound call is hard-blocked
+    ScaffoldMessenger.of(tester.element(find.text('SIM 2'))).clearSnackBars();
+    await tester.tap(find.text('SIM 2'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SIM 2 inactive'), findsOneWidget);
+    await tester.tap(find.text('Call'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Blocked: SIM 2 is inactive — preventing silent fallback charge'),
+      findsOneWidget,
+    );
+    expect(spy.dialedNumbers, isNot(contains('123@1:vowlan')));
+
     // Switch to Messages tab and verify OTP chips + multi-node dedup badge
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
@@ -295,11 +308,47 @@ void main() {
     expect(find.textContaining('0/2 active'), findsOneWidget);
 
     // Expand SIP Trunk Summary card
-    await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Keep-Alive & Diagnostics (PhoneLink Parity)'),
+      200,
+    );
+    await tester.scrollUntilVisible(find.text('SIP Trunk Summary'), -100);
     await tester.ensureVisible(find.text('SIP Trunk Summary'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('SIP Trunk Summary'));
     await tester.pumpAndSettle();
     expect(find.text('Enable SIP Trunk'), findsOneWidget);
+
+    // Expand Keep-Alive & Diagnostics (PhoneLink Parity) card
+    await tester.scrollUntilVisible(
+      find.text('Keep-Alive & Diagnostics (PhoneLink Parity)'),
+      200,
+    );
+    await tester.ensureVisible(
+      find.text('Keep-Alive & Diagnostics (PhoneLink Parity)'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep-Alive & Diagnostics (PhoneLink Parity)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Block Inactive SIM Outbound'), findsOneWidget);
+    expect(find.text('Battery Unrestricted'), findsOneWidget);
+    expect(find.text('Autostart / Background'), findsOneWidget);
+    expect(find.text('Lock-Screen Overlay'), findsOneWidget);
+    expect(find.text('Full-Screen Call Notification'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('selftest-lockscreen-call-btn')),
+      200,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('selftest-lockscreen-call-btn')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('selftest-lockscreen-call-btn')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Incoming call self-test armed (5s)'), findsOneWidget);
   });
 
   test('extractOtpCode supports English, Chinese, and Persian messages', () {

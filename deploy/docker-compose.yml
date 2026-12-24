@@ -1,0 +1,40 @@
+# OmniSIM Bridge Source-Available Noncommercial License
+# Copyright (c) 2026 choicenew. All rights reserved.
+# Noncommercial use only. Commercial rights reserved exclusively to choicenew.
+# See LICENSE in the repository root for full terms.
+#
+# Quick start:
+#   mkdir -p ./data && chown 1000:1000 ./data
+#   docker compose up -d --build
+
+services:
+  omnisim-daemon:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: omnisim-daemon:local
+    container_name: omnisim-daemon
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8787:8787"
+      - "5060:5060/udp"
+    environment:
+      # Transport mode: vowlan | relay | sip | ble
+      OMNISIM_MODE: "${OMNISIM_MODE:-vowlan}"
+      # Optional local UDP SIP registrar: true | false
+      OMNISIM_SIP_ENABLED: "${OMNISIM_SIP_ENABLED:-true}"
+      # UDP SIP bind address inside container
+      OMNISIM_SIP_LISTEN: "${OMNISIM_SIP_LISTEN:-0.0.0.0:5060}"
+      # HTTP/1.1 control API bind address inside container
+      OMNISIM_API_LISTEN: "${OMNISIM_API_LISTEN:-0.0.0.0:8787}"
+      # Routing preference: auto | wifi | cellular | hotspot
+      OMNISIM_NETWORK_MODE: "${OMNISIM_NETWORK_MODE:-auto}"
+      # Persistent JSON state file path
+      OMNISIM_STATE_FILE: "${OMNISIM_STATE_FILE:-/data/state.json}"
+      # External lpac binary path (if mounted/installed in image)
+      OMNISIM_LPAC_BIN: "${OMNISIM_LPAC_BIN:-lpac}"
+    volumes:
+      - ./data:/data
+    stop_grace_period: 15s
+    mem_limit: 256m
