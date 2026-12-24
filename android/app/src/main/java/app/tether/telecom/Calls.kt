@@ -351,6 +351,12 @@ class TetherInCallService : InCallService() {
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(uiCallback)
         CallRegistry.removed(call)
+        // Reset audio mode immediately once the last call ends so ringtone/SMS volume is never left ducked.
+        if (CallRegistry.list().isEmpty()) {
+            getSystemService(android.media.AudioManager::class.java)?.let {
+                app.tether.keepalive.AudioModeGuard.resetAfterCall(it)
+            }
+        }
         // The notification follows the call that is left: a declined waiting call left its Answer / Decline behind.
         showCallUi()
     }
