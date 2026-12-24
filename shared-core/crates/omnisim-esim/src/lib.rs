@@ -4,11 +4,13 @@
 pub mod command;
 pub mod manager;
 pub mod parser;
+pub mod pool;
 pub mod runner;
 
 pub use command::LpacCommand;
 pub use manager::{EsimManager, LpacRunner};
 pub use parser::{check_lpac_ok, parse_lpac_profiles, EsimError, EsimProfile};
+pub use pool::{EsimPage, EsimPool, EsimQuery, EuiccChip, PoolEntry, ProfileMeta};
 pub use runner::SystemLpacRunner;
 
 #[cfg(test)]

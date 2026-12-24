@@ -62,7 +62,7 @@ object StkProfileSwitchPlan {
         "format", "overwrite", "clear", "wipe", "edit", "rename", "lock", "disable",
         "pin", "puk",
         "删除", "移除", "卸载", "下载", "添加", "新增", "重置", "格式化", "覆盖", "清空",
-        "恢复出厂", "编辑", "重命名", "修改", "锁定", "关闭disable",
+        "恢复出厂", "编辑", "重命名", "修改", "锁定", "关闭", "禁用",
     )
 
     val ALLOWED_PACKAGES: Set<String> = setOf(
