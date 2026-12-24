@@ -9,7 +9,9 @@
 
 **把闲置手机或 4G 设备的通话、短信/验证码、通知、热点与 eSIM 桥接到 iPhone、桌面端和自建服务器（支持 BLE、局域网/热点、可选本地 SIP 与自托管守护进程）。**
 
-[中文说明](#-中文说明) · [Choose Your Mainline](#-choose-your-mainline) · [3-Step Quick Start](#-3-step-quick-start) · [Known Limits](#-exact-known-limits) · [Docs](#-documentation-index)
+[中文说明](#-中文说明) · **[快速上手 (QUICK START)](docs/QUICK_START.md)** · [Choose Your Mainline](#-choose-your-mainline) · [3-Step Quick Start](#-3-step-quick-start) · [Known Limits](#-exact-known-limits) · [Docs](#-documentation-index)
+
+> **新手请先看 [`docs/QUICK_START.md`](docs/QUICK_START.md)** — 3 分钟分清主端/副端/从端、选对安装包并完成配对。
 
 ---
 
@@ -19,23 +21,34 @@ Pick the track that matches your setup today:
 
 | Mainline | Directory / Artifact | Status | What You Get |
 | --- | --- | --- | --- |
-| **Android + iOS Native Apps** *(Install & Use Today)* | `android/` + `ios/`<br>`OmniSIM-Android-debug.apk`<br>`OmniSIM-iOS-unsigned.ipa` | **Ready** | BLE E2EE (P-256 + AES-256-GCM), iOS CallKit, SMS/OTP, Shizuku call audio, contacts, USSD, hotspot/VPN switches, OEM keep-alive watchdog. Built on upstream Tether v1.3.8. |
-| **Self-Hosted Daemon** *(Debian / OpenWrt / Docker)* | `adapters/debian/omnisim-daemon`<br>`adapters/openwrt/`<br>`deploy/docker-compose.yml` | **Ready** | Live HTTP/1.1 API (`:8787`), UDP SIP (`:5060`), persistent `state.json`, `systemd` & OpenWrt `procd`/UCI integration. |
-| **Desktop App** *(Windows / macOS / Linux)* | `app-flutter/` | **Preview** | Unified 5-tab UI (`Keypad`, `Messages`, `Recents`, `Contacts`, `Link`) that connects to `omnisim-daemon` over HTTP. **Honest note:** offline default falls back to demo mock state until connected to a running daemon. |
+| **Android + iOS Native Apps** *(Install & Use Today)* | `android/` + `ios/`<br>`OmniSIM-Android-Host.apk`（副端/卡机）<br>`OmniSIM-Android-Client.apk`（安卓主端）<br>`OmniSIM-iOS-unsigned.ipa`（iOS 主端/从端） | **Ready** | BLE E2EE (P-256 + AES-256-GCM), iOS CallKit, SMS/OTP, Shizuku call audio, contacts, USSD, hotspot/VPN switches, OEM keep-alive watchdog. Built on upstream Tether v1.3.8. |
+| **Self-Hosted Daemon** *(Debian / OpenWrt / Docker)* | `adapters/debian/omnisim-daemon` (`OmniSIM-linux-x86_64.tar.gz`)<br>`adapters/openwrt/` (`OmniSIM-openwrt-x86_64-musl.tar.gz`)<br>`deploy/docker-compose.yml` | **Ready** | Live HTTP/1.1 API (`:8787`), UDP SIP (`:5060`), persistent `state.json`, `systemd` & OpenWrt `procd`/UCI integration. |
+| **Desktop App** *(Windows / macOS / Linux)* | `app-flutter/`<br>`OmniSIM-Desktop-Windows-x64.zip`<br>`OmniSIM-Desktop-macOS.zip`<br>`OmniSIM-Desktop-Linux-x86_64.tar.gz` | **Preview** | Unified 5-tab UI (`Keypad`, `Messages`, `Recents`, `Contacts`, `Link`) that connects to `omnisim-daemon` over HTTP. **Honest note:** offline default falls back to demo mock state until connected to a running daemon. |
 | **Shared Rust Core Libraries** | `shared-core/` | **Ready** | 12 modular crates (core/FFI, VoWLAN, SMS/OTP, modem, SIP server, eSIM/`lpac`, VPN, VoWiFi, `xphone` media, notifications, clipboard) — see [`shared-core/README.md`](shared-core/README.md). |
 | **Optional Cloud Relay** | `relay-worker/` | **MVP** | Zero-dependency Cloudflare Workers relay for signaling, per-call transport pinning, and PushKit/APNs wake payloads. |
 
-Prebuilt downloads are published on [GitHub Releases](https://github.com/choicenew/omni-sim-bridge/releases).
+Prebuilt downloads are published on [GitHub Releases](https://github.com/choicenew/omni-sim-bridge/releases):
+
+| Release Asset | Role / Target |
+| --- | --- |
+| `OmniSIM-Android-Host.apk` | Android **副端 / 卡机 (`sim_holder`)** — install on the phone holding the SIM |
+| `OmniSIM-Android-Client.apk` | Android **主端 (`primary`) / 从端 (`client`)** — install on your daily Android phone |
+| `OmniSIM-iOS-unsigned.ipa` | iOS **主端 / 从端** — sideload via AltStore / SideStore / Sideloadly |
+| `OmniSIM-Desktop-Windows-x64.zip` | Windows desktop client |
+| `OmniSIM-Desktop-macOS.zip` | macOS desktop client |
+| `OmniSIM-Desktop-Linux-x86_64.tar.gz` | Linux desktop client |
+| `OmniSIM-openwrt-x86_64-musl.tar.gz` | OpenWrt static `musl` daemon package (`procd` + UCI) |
+| `OmniSIM-linux-x86_64.tar.gz` | Debian / Linux `omnisim-daemon` + `libomnisim_ffi.so` |
 
 ---
 
 ## 3-Step Quick Start
 
-### Mobile (Android Holder + iPhone Companion)
+### Mobile (Android Holder + iPhone or Android Primary)
 
-1. **Download**: Grab `OmniSIM-Android-debug.apk` and `OmniSIM-iOS-unsigned.ipa` from [Releases](https://github.com/choicenew/omni-sim-bridge/releases).
-2. **Install**: Sideload the APK on your Android SIM holder (enable Shizuku for call-audio capture/injection, or run `scripts/activate-host.sh`). Sideload the unsigned IPA on iOS using **AltStore**, **SideStore**, or **Sideloadly**.
-3. **Pair**: Open both apps and scan the QR code to establish an encrypted BLE link.
+1. **Download**: Grab `OmniSIM-Android-Host.apk` (for SIM holder) and `OmniSIM-iOS-unsigned.ipa` or `OmniSIM-Android-Client.apk` (for primary phone) from [Releases](https://github.com/choicenew/omni-sim-bridge/releases).
+2. **Install**: Sideload `OmniSIM-Android-Host.apk` on your Android SIM holder (enable Shizuku for call-audio capture/injection, or run `scripts/activate-host.sh`). On iOS, sideload `OmniSIM-iOS-unsigned.ipa` using **AltStore**, **SideStore**, or **Sideloadly**.
+3. **Pair**: Open both apps and scan the QR code (or paste `omnisim://pair?...`) to establish an encrypted BLE link.
 
 ### Server / Home Node (Docker Compose)
 

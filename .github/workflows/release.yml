@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   android-apk:
-    name: Build Android Debug APK
+    name: Build Android Debug APKs (Host + Client)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -27,14 +27,22 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
-      - name: Stage APK artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk OmniSIM-Android-debug.apk
+      - name: Assemble Host & Client debug APKs
+        run: ./gradlew :app:assembleDebug :client:assembleDebug --no-daemon
+      - name: Stage Host & Client APK artifacts
+        run: |
+          HOST_APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
+          CLIENT_APK="$(find client/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)"
+          test -n "$HOST_APK" && cp "$HOST_APK" OmniSIM-Android-Host.apk
+          test -n "$CLIENT_APK" && cp "$CLIENT_APK" OmniSIM-Android-Client.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: OmniSIM-Android-debug.apk
-          path: android/OmniSIM-Android-debug.apk
+          name: OmniSIM-Android-Host.apk
+          path: android/OmniSIM-Android-Host.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmniSIM-Android-Client.apk
+          path: android/OmniSIM-Android-Client.apk
 
   ios-ipa:
     name: Build iOS Unsigned IPA
@@ -94,6 +102,7 @@ jobs:
   rust-macos:
     name: Build Rust macOS (FFI)
     runs-on: macos-latest
+    needs: [desktop-macos]
     defaults:
       run:
         working-directory: shared-core
@@ -152,6 +161,7 @@ jobs:
   desktop-macos:
     name: Build Desktop App (macOS)
     runs-on: macos-latest
+    needs: [ios-ipa]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -230,14 +240,16 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: true
           files: |
-            release-assets/OmniSIM-Android-debug.apk
+            release-assets/OmniSIM-Android-Host.apk
+            release-assets/OmniSIM-Android-Client.apk
             release-assets/OmniSIM-iOS-unsigned.ipa
-            release-assets/OmniSIM-Desktop-Linux-x86_64.tar.gz
-            release-assets/OmniSIM-Desktop-macOS.zip
             release-assets/OmniSIM-Desktop-Windows-x64.zip
-            release-assets/OmniSIM-linux-x86_64.tar.gz
+            release-assets/OmniSIM-Desktop-macOS.zip
+            release-assets/OmniSIM-Desktop-Linux-x86_64.tar.gz
             release-assets/OmniSIM-openwrt-x86_64-musl.tar.gz
+            release-assets/OmniSIM-linux-x86_64.tar.gz
             release-assets/OmniSIM-macos-libomnisim_ffi.dylib
             release-assets/OmniSIM-windows-omnisim_ffi.dll
           generate_release_notes: true
