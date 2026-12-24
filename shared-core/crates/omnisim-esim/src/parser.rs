@@ -108,7 +108,7 @@ pub fn parse_lpac_profiles(json: &str) -> Result<Vec<EsimProfile>, EsimError> {
             .or_else(|| get_non_empty_string(&obj, "profileName"));
         let provider = get_non_empty_string(&obj, "serviceProviderName")
             .or_else(|| get_non_empty_string(&obj, "provider"));
-        let enabled = match obj.get("state") {
+        let enabled = match obj.get("state").or_else(|| obj.get("profileState")) {
             Some(JsonVal::String(s)) => s.eq_ignore_ascii_case("enabled"),
             _ => match obj.get("enabled") {
                 Some(JsonVal::Bool(b)) => *b,
