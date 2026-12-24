@@ -323,8 +323,10 @@ fn route_request(ctx: &AppContext, method: &str, path: &str, body: &str) -> (u16
         ("POST", "/v1/hotspot/config") => {
             let mut st = ctx.state.lock().unwrap();
             let ssid = json_get_str(body, "ssid").unwrap_or_else(|| st.hotspot_ssid.clone());
-            let password =
-                json_get_str(body, "password").unwrap_or_else(|| st.hotspot_password.clone());
+            let supplied_password = json_get_str(body, "password");
+            let password = supplied_password
+                .clone()
+                .unwrap_or_else(|| st.hotspot_password.clone());
             let upstream = match json_get_str(body, "upstream") {
                 Some(u) => match HotspotUpstream::from_wire(&u) {
                     Ok(parsed) => parsed,
@@ -333,13 +335,13 @@ fn route_request(ctx: &AppContext, method: &str, path: &str, body: &str) -> (u16
                 None => st.hotspot_upstream,
             };
 
-            let mut hs = match HotspotConfig::new(
-                &ssid,
-                &password,
-                WifiSecurity::Wpa2Psk,
-                HotspotBand::Dual,
-                true,
-            ) {
+            let security = if supplied_password.is_none() && password.is_empty() {
+                WifiSecurity::Open
+            } else {
+                WifiSecurity::Wpa2Psk
+            };
+            let mut hs = match HotspotConfig::new(&ssid, &password, security, HotspotBand::Dual, true)
+            {
                 Ok(c) => c,
                 Err(e) => return (400, "Bad Request", err_json(&e.to_string())),
             };
@@ -348,6 +350,7 @@ fn route_request(ctx: &AppContext, method: &str, path: &str, body: &str) -> (u16
             st.hotspot_ssid = hs.ssid;
             st.hotspot_password = hs.password;
             st.hotspot_upstream = hs.upstream;
+            let pw_set = !st.hotspot_password.is_empty();
             if let Err(e) = ctx.persist_locked(&st) {
                 return (500, "Internal Server Error", err_json(&e));
             }
@@ -355,8 +358,9 @@ fn route_request(ctx: &AppContext, method: &str, path: &str, body: &str) -> (u16
                 200,
                 "OK",
                 format!(
-                    "{{\"hotspot_ssid\":\"{}\",\"hotspot_password_set\":true,\"hotspot_upstream\":\"{}\"}}",
+                    "{{\"hotspot_ssid\":\"{}\",\"hotspot_password_set\":{},\"hotspot_upstream\":\"{}\"}}",
                     json_escape(&st.hotspot_ssid),
+                    pw_set,
                     st.hotspot_upstream.as_wire()
                 ),
             )
