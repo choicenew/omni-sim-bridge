@@ -1,6 +1,7 @@
 //! Zero-dependency core protocol, BLE framing, SIP bridge, and transport helpers
 //! for OmniSIM Bridge.
 
+pub mod modules;
 pub mod pairing;
 
 pub mod protocol {

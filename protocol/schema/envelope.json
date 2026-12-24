@@ -32,6 +32,8 @@
         "notify.dismiss",
         "notify.reply",
         "notify.reply_ack",
+        "clipboard.sync",
+        "module.set_enabled",
         "ping",
         "pong"
       ]

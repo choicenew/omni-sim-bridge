@@ -319,6 +319,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "omnisim-clipboard"
+version = "0.1.0"
+
+[[package]]
 name = "omnisim-core"
 version = "0.1.0"
 

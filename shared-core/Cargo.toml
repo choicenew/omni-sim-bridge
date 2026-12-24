@@ -12,4 +12,5 @@ members = [
     "crates/omnisim-vowifi",
     "crates/omnisim-media",
     "crates/omnisim-notify",
+    "crates/omnisim-clipboard",
 ]

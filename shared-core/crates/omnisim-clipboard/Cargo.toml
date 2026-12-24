@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-clipboard"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-OmniSIM-Noncommercial"
+description = "Optional cross-device clipboard sync and bounded history module for OmniSIM Bridge"
+
+[dependencies]
