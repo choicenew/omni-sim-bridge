@@ -6,6 +6,15 @@ Works directly over encrypted Bluetooth LE (**no server, no paid Apple account**
 
 **English** · **[简体中文](docs/README.zh-CN.md)** · **[Quick Start](docs/QUICK_START.md)**
 
+<p align="center">
+  <img src="docs/screenshots/keypad.png" width="160" alt="Keypad" />
+  <img src="docs/screenshots/messages.png" width="160" alt="Messages & Quick Reply" />
+  <img src="docs/screenshots/recents.png" width="160" alt="Recents" />
+  <img src="docs/screenshots/contacts.png" width="160" alt="Contacts" />
+  <img src="docs/screenshots/link.png" width="160" alt="Link, SIP, VPN & Routing" />
+</p>
+<p align="center"><sub>Keypad · Messages & Quick Reply · Recents · Contacts · Link & Routing (rendered from <code>app-flutter/</code>)</sub></p>
+
 ---
 
 ## What It Does

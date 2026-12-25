@@ -6,6 +6,15 @@
 
 **[English](../README.md)** · **简体中文** · **[3 分钟快速上手](QUICK_START.md)**
 
+<p align="center">
+  <img src="screenshots/keypad.png" width="160" alt="拨号盘" />
+  <img src="screenshots/messages.png" width="160" alt="短信与通知快速回复" />
+  <img src="screenshots/recents.png" width="160" alt="通话记录" />
+  <img src="screenshots/contacts.png" width="160" alt="联系人" />
+  <img src="screenshots/link.png" width="160" alt="连接、SIP、VPN 与路由" />
+</p>
+<p align="center"><sub>拨号盘 · 短信与跨端快速回复 · 通话记录 · 联系人 · 连接与路由（由 <code>app-flutter/</code> 实际渲染）</sub></p>
+
 ---
 
 ## 能做什么
