@@ -1,12 +1,17 @@
 # YourCallYourRule Integration Guide · 集成指南
 
 <p align="center">
-  <img src="screenshots/yourcallyourrule/callshield_shield_dark.png" width="160" alt="Call Shield (Dark)" />
-  <img src="screenshots/yourcallyourrule/callshield_shield_light.png" width="160" alt="Call Shield (Light)" />
-  <img src="screenshots/yourcallyourrule/callshield_history_dark.png" width="160" alt="Blocked Call History" />
-  <img src="screenshots/yourcallyourrule/callshield_settings_dark.png" width="160" alt="Overlay & Sync Settings" />
+  <img src="screenshots/yourcallyourrule/ycyr_elite_home_dark.png" width="180" alt="YourCallYourRule Home (Dark)" />
+  <img src="screenshots/yourcallyourrule/ycyr_elite_home_light.png" width="180" alt="YourCallYourRule Home (Light)" />
+  <img src="screenshots/yourcallyourrule/ycyr_elite_home_zh.png" width="180" alt="YourCallYourRule Home (Chinese)" />
 </p>
-<p align="center"><sub>Real UI views rendered from <code>choicenew/yourcallyourrule</code> (<code>lib/apps/callshield/callshield_app.dart</code>, Flutter 3.50 + <code>material_ui</code>)</sub></p>
+<p align="center">
+  <img src="screenshots/yourcallyourrule/callshield_shield_dark.png" width="140" alt="Call Shield (Dark)" />
+  <img src="screenshots/yourcallyourrule/callshield_shield_light.png" width="140" alt="Call Shield (Light)" />
+  <img src="screenshots/yourcallyourrule/callshield_history_dark.png" width="140" alt="Blocked Call History" />
+  <img src="screenshots/yourcallyourrule/callshield_settings_dark.png" width="140" alt="Overlay & Sync Settings" />
+</p>
+<p align="center"><sub>Main <code>EliteHomePage</code> (top) & <code>CallShieldApp</code> flavor (bottom) from <code>choicenew/yourcallyourrule</code> (Flutter 3.50 + <code>material_ui</code>)</sub></p>
 
 <p align="center">
   <img src="screenshots/yourcallyourrule/app_logo.png" alt="YourCallYourRule brand logo" width="72" />
