@@ -20,7 +20,14 @@ Works directly over encrypted Bluetooth LE (**no server, no paid Apple account**
   <img src="docs/screenshots/link_vpn.png" width="150" alt="VPN Controller & Spam Shield" />
   <img src="docs/screenshots/link_pairing.png" width="150" alt="Pairing, Role & eSIM" />
 </p>
-<p align="center"><sub>Core tabs (top) & expanded feature views (bottom), rendered from <code>app-flutter/</code></sub></p>
+<p align="center">
+  <img src="docs/screenshots/link_mesh.png" width="150" alt="Multi-Node Mesh & Relay" />
+  <img src="docs/screenshots/link_esim.png" width="150" alt="eSIM / lpac Pool" />
+  <img src="docs/screenshots/link_esim_add.png" width="150" alt="Add eSIM Profile Dialog" />
+  <img src="docs/screenshots/link_sip_trunk.png" width="150" alt="SIP Trunk Summary" />
+  <img src="docs/screenshots/link_keepalive.png" width="150" alt="Keep-Alive & Diagnostics" />
+</p>
+<p align="center"><sub>All 15 unique UI views rendered from <code>app-flutter/</code> (Flutter 3.50 + decoupled <code>material_ui</code>)</sub></p>
 
 ---
 

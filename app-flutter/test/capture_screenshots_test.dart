@@ -5,10 +5,10 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omnisim_bridge/main.dart';
 
 Future<void> _loadRealFonts() async {
@@ -126,31 +126,35 @@ void main() {
       await tester.tap(find.text('Link'));
       await _savePng(tester, key, '$outDir/link.png');
 
+      Future<void> scrollToAndExpand(Finder tileFinder) async {
+        await tester.scrollUntilVisible(
+          tileFinder,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(tileFinder);
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await Scrollable.ensureVisible(
+            tester.element(tileFinder),
+            alignment: 0.0,
+            duration: Duration.zero,
+          );
+        });
+        await tester.pumpAndSettle();
+      }
+
       // 8. Link — Local SIP & Multi-Device Ring expanded
       final sipTile = find.text('Local SIP & Multi-Device Ring');
-      await tester.ensureVisible(sipTile);
-      await tester.pumpAndSettle();
-      await tester.tap(sipTile);
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await Scrollable.ensureVisible(
-          tester.element(sipTile),
-          alignment: 0.0,
-          duration: Duration.zero,
-        );
-      });
-      await tester.pumpAndSettle();
+      await scrollToAndExpand(sipTile);
       await _savePng(tester, key, '$outDir/link_sip.png');
-      // Collapse SIP tile to keep subsequent shots focused
       await tester.tap(sipTile);
       await tester.pumpAndSettle();
 
       // 9. Link — VPN Controller expanded & enabled
       final vpnTile = find.text('VPN Controller (Clash / V2Ray / WebUI)');
-      await tester.ensureVisible(vpnTile);
-      await tester.pumpAndSettle();
-      await tester.tap(vpnTile);
-      await tester.pumpAndSettle();
+      await scrollToAndExpand(vpnTile);
       final vpnSwitch = find.text('Enable VPN Controller');
       await tester.ensureVisible(vpnSwitch);
       await tester.pumpAndSettle();
@@ -165,28 +169,50 @@ void main() {
       });
       await tester.pumpAndSettle();
       await _savePng(tester, key, '$outDir/link_vpn.png');
-      // Collapse VPN tile
       await tester.tap(vpnTile);
       await tester.pumpAndSettle();
 
-      // 10. Link — VoWLAN / Tailscale Pairing expanded (scrolled down to show pairing + mesh + eSIM + keep-alive)
+      // 10. Link — VoWLAN / Tailscale Pairing expanded
       final pairingTile = find.text('VoWLAN / Tailscale Pairing');
-      await tester.scrollUntilVisible(
-        pairingTile,
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await scrollToAndExpand(pairingTile);
+      await _savePng(tester, key, '$outDir/link_pairing.png');
       await tester.tap(pairingTile);
       await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await Scrollable.ensureVisible(
-          tester.element(pairingTile),
-          alignment: 0.0,
-          duration: Duration.zero,
-        );
-      });
+
+      // 11. Link — Multi-node Mesh / Relay expanded
+      final meshTile = find.text('Multi-node Mesh / Relay');
+      await scrollToAndExpand(meshTile);
+      await _savePng(tester, key, '$outDir/link_mesh.png');
+      await tester.tap(meshTile);
       await tester.pumpAndSettle();
-      await _savePng(tester, key, '$outDir/link_pairing.png');
+
+      // 12. Link — eSIM / Debian / OpenWrt (lpac) expanded
+      final esimTile = find.text('eSIM / Debian / OpenWrt (lpac)');
+      await scrollToAndExpand(esimTile);
+      await _savePng(tester, key, '$outDir/link_esim.png');
+
+      // 13. Link — Add eSIM Profile modal dialog
+      final addProfileBtn = find.text('Add Profile');
+      await tester.ensureVisible(addProfileBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addProfileBtn);
+      await _savePng(tester, key, '$outDir/link_esim_add.png');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(esimTile);
+      await tester.pumpAndSettle();
+
+      // 14. Link — SIP Trunk Summary expanded
+      final sipTrunkTile = find.text('SIP Trunk Summary');
+      await scrollToAndExpand(sipTrunkTile);
+      await _savePng(tester, key, '$outDir/link_sip_trunk.png');
+      await tester.tap(sipTrunkTile);
+      await tester.pumpAndSettle();
+
+      // 15. Link — Keep-Alive & Diagnostics (PhoneLink Parity) expanded
+      final keepAliveTile = find.text('Keep-Alive & Diagnostics (PhoneLink Parity)');
+      await scrollToAndExpand(keepAliveTile);
+      await _savePng(tester, key, '$outDir/link_keepalive.png');
 
       for (final name in [
         'keypad.png',
@@ -199,6 +225,11 @@ void main() {
         'link_sip.png',
         'link_vpn.png',
         'link_pairing.png',
+        'link_mesh.png',
+        'link_esim.png',
+        'link_esim_add.png',
+        'link_sip_trunk.png',
+        'link_keepalive.png',
       ]) {
         final f = File('$outDir/$name');
         expect(f.existsSync(), isTrue);

@@ -1,7 +1,7 @@
 // OmniSIM Bridge Source-Available Noncommercial License — Copyright (c) 2026 choicenew. All rights reserved.
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'models/omnisim_models.dart';
 import 'services/http_omnisim_platform.dart';
@@ -25,72 +25,95 @@ class OmniSimApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF5C9BFF),
+    const seedColor = Color(0xFF5C9BFF);
+    const darkScaffold = Color(0xFF0B0F17);
+    const darkSurface = Color(0xFF131A26);
+    const darkBorder = Color(0xFF222E42);
+
+    final darkScheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
       brightness: Brightness.dark,
-      surface: const Color(0xFF131A26),
+      surface: darkSurface,
     );
+    final baseDarkTextTheme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: darkScheme,
+    ).textTheme;
+    final darkTextTheme = (fontFamily != null || fontFamilyFallback != null)
+        ? baseDarkTextTheme.apply(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
+          )
+        : baseDarkTextTheme;
+
+    final darkTheme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: darkScheme,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
+      textTheme: darkTextTheme,
+      scaffoldBackgroundColor: darkScaffold,
+      appBarTheme: AppBarTheme(
+        backgroundColor: darkScaffold,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          color: Colors.white,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: darkSurface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: darkBorder, width: 1),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF0E141F),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF263349)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF263349)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: seedColor, width: 1.5),
+        ),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Color(0xFF0E131D),
+        indicatorColor: Color(0xFF223552),
+        surfaceTintColor: Colors.transparent,
+        height: 68,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF1B2434),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+
     return MaterialApp(
       title: 'OmniSIM Bridge',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: scheme,
-        fontFamily: fontFamily,
-        fontFamilyFallback: fontFamilyFallback,
-        scaffoldBackgroundColor: const Color(0xFF0B0F17),
-        appBarTheme: AppBarTheme(
-          backgroundColor: const Color(0xFF0B0F17),
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          titleTextStyle: TextStyle(
-            fontFamily: fontFamily,
-            fontFamilyFallback: fontFamilyFallback,
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-            color: Colors.white,
-          ),
-        ),
-        cardTheme: CardThemeData(
-          color: const Color(0xFF131A26),
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFF222E42), width: 1),
-          ),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xFF0E141F),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF263349)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF263349)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF5C9BFF), width: 1.5),
-          ),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF0E131D),
-          indicatorColor: const Color(0xFF223552),
-          surfaceTintColor: Colors.transparent,
-          height: 68,
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF1B2434),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
+      themeMode: ThemeMode.dark,
+      theme: darkTheme,
+      darkTheme: darkTheme,
       home: OmniSimHomeScreen(platform: platform),
     );
   }

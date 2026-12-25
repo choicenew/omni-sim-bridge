@@ -86,6 +86,10 @@ fn normalize_number(raw: &str) -> String {
         .collect()
 }
 
+fn encode_query_number(number: &str) -> String {
+    number.replace('+', "%2B")
+}
+
 fn matches_pattern(number: &str, pattern: &str) -> bool {
     let p = pattern.trim();
     if p.is_empty() {
@@ -295,11 +299,12 @@ pub fn query_third_party_spam(
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
 
+    let encoded_number = encode_query_number(&number);
     let sep = if base_path.contains('?') { "&" } else { "?" };
     let path = if base_path.is_empty() {
-        format!("/v1/check?number={number}&sim={sim_slot}")
+        format!("/v1/check?number={encoded_number}&sim={sim_slot}")
     } else {
-        format!("{base_path}{sep}number={number}&sim={sim_slot}")
+        format!("{base_path}{sep}number={encoded_number}&sim={sim_slot}")
     };
 
     let mut req = format!(
@@ -365,7 +370,7 @@ impl AndroidSpamProvider {
     }
 
     pub fn build_query_uri(&self, raw_number: &str, sim_slot: u8) -> String {
-        let number = normalize_number(raw_number);
+        let number = encode_query_number(&normalize_number(raw_number));
         format!(
             "content://{}/v1/check?number={number}&sim={sim_slot}",
             self.authority
@@ -570,7 +575,7 @@ mod tests {
         let provider = AndroidSpamProvider::your_call_your_rule();
         assert_eq!(
             provider.build_query_uri("+1 555-0100", 0),
-            "content://com.yours.yourcallyourrule.omnisim.spam/v1/check?number=+15550100&sim=0"
+            "content://com.yours.yourcallyourrule.omnisim.spam/v1/check?number=%2B15550100&sim=0"
         );
         assert_eq!(
             provider.build_label_uri(),
@@ -590,7 +595,7 @@ mod tests {
                 let mut buf = [0u8; 1024];
                 let n = sock.read(&mut buf).unwrap();
                 let req = String::from_utf8_lossy(&buf[..n]);
-                assert!(req.contains("/v1/check?number=+15550999&sim=1"));
+                assert!(req.contains("/v1/check?number=%2B15550999&sim=1"));
                 assert!(req.contains("Authorization: Bearer ycyr-key"));
                 let body = r#"{"verdict":"block","label":"Spam / ThirdParty","score":95}"#;
                 let resp = format!(

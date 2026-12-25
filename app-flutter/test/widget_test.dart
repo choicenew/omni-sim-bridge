@@ -1,7 +1,7 @@
 // OmniSIM Bridge Source-Available Noncommercial License — Copyright (c) 2026 choicenew. All rights reserved.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:omnisim_bridge/main.dart';
 import 'package:omnisim_bridge/models/omnisim_models.dart';

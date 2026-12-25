@@ -20,7 +20,14 @@
   <img src="screenshots/link_vpn.png" width="150" alt="VPN 控制与骚扰拦截" />
   <img src="screenshots/link_pairing.png" width="150" alt="配对、角色与 eSIM" />
 </p>
-<p align="center"><sub>基础五大视图（上）与展开功能视图（下），均由 <code>app-flutter/</code> 实际渲染</sub></p>
+<p align="center">
+  <img src="screenshots/link_mesh.png" width="150" alt="多节点 Mesh 与中继" />
+  <img src="screenshots/link_esim.png" width="150" alt="eSIM / lpac 多卡池" />
+  <img src="screenshots/link_esim_add.png" width="150" alt="添加 eSIM 配置弹窗" />
+  <img src="screenshots/link_sip_trunk.png" width="150" alt="SIP 中继摘要" />
+  <img src="screenshots/link_keepalive.png" width="150" alt="保活与诊断清单" />
+</p>
+<p align="center"><sub>全部 15 张无重复 UI 视图，由 <code>app-flutter/</code>（Flutter 3.50 + 独立 <code>material_ui</code> 包）实际渲染</sub></p>
 
 ---
 
