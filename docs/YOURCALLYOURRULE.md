@@ -1,14 +1,17 @@
 # YourCallYourRule Integration Guide · 集成指南
 
 <p align="center">
-  <img src="screenshots/yourcallyourrule/app_logo.png" alt="YourCallYourRule brand logo" width="120" />
-  <br />
-  <img src="screenshots/yourcallyourrule/brand_splash.png" alt="YourCallYourRule wordmark" width="260" />
+  <img src="screenshots/yourcallyourrule/callshield_shield_dark.png" width="160" alt="Call Shield (Dark)" />
+  <img src="screenshots/yourcallyourrule/callshield_shield_light.png" width="160" alt="Call Shield (Light)" />
+  <img src="screenshots/yourcallyourrule/callshield_history_dark.png" width="160" alt="Blocked Call History" />
+  <img src="screenshots/yourcallyourrule/callshield_settings_dark.png" width="160" alt="Overlay & Sync Settings" />
 </p>
+<p align="center"><sub>Real UI views rendered from <code>choicenew/yourcallyourrule</code> (<code>lib/apps/callshield/callshield_app.dart</code>, Flutter 3.50 + <code>material_ui</code>)</sub></p>
 
-> **Asset note / 素材说明**: The [`choicenew/yourcallyourrule`](https://github.com/choicenew/yourcallyourrule) repository currently contains **no real app UI screenshots** (only brand logos, splash wordmarks, caller-ID category avatars, and graphic badges under `assets/`). The two images above are copied verbatim from `assets/app_logo.png` and `assets/brand_splash.png` and are **brand assets**, not UI screenshots.
->
-> [`choicenew/yourcallyourrule`](https://github.com/choicenew/yourcallyourrule) 仓库目前**不包含真实应用界面截图**（仅在 `assets/` 下提供品牌图标、启动字标、分类头像和徽章图形）。上方两张图片直接复制自 `assets/app_logo.png` 与 `assets/brand_splash.png`，属于**品牌素材**，并非 UI 截图。
+<p align="center">
+  <img src="screenshots/yourcallyourrule/app_logo.png" alt="YourCallYourRule brand logo" width="72" />
+  <img src="screenshots/yourcallyourrule/brand_splash.png" alt="YourCallYourRule wordmark" width="180" />
+</p>
 
 ---
 
