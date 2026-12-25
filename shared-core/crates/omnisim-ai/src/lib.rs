@@ -33,11 +33,36 @@ impl AiGuardVerdict {
     }
 }
 
-/// Resource and safety configuration for the 0.1B-parameter on-device AI model.
+/// Verified metadata for an externally downloaded ONNX model (never bundled in APK/IPA).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnnxModelManifest {
+    pub repo_id: &'static str,
+    pub model_file: &'static str,
+    pub tokenizer_file: &'static str,
+    pub download_url: &'static str,
+    pub approx_size_mb: u32,
+    pub embedding_dim: usize,
+    pub quantized: bool,
+}
+
+/// Recommended ~0.1B (118M params) multilingual INT8 ONNX model for on-device
+/// scam/spam/phishing semantic guard (Chinese + English + 100 languages).
+pub const RECOMMENDED_ONNX_MODEL: OnnxModelManifest = OnnxModelManifest {
+    repo_id: "Xenova/multilingual-e5-small",
+    model_file: "onnx/model_quantized.onnx",
+    tokenizer_file: "tokenizer.json",
+    download_url: "https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx",
+    approx_size_mb: 118,
+    embedding_dim: 384,
+    quantized: true,
+};
+
+/// Resource and safety configuration for the 0.1B-parameter on-device ONNX model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiModelGuardConfig {
     pub enabled: bool,
     pub model_id: String,
+    pub model_path: Option<String>,
     pub max_ram_mb: u32,
     pub max_input_bytes: usize,
     pub timeout_ms: u64,
@@ -49,8 +74,9 @@ impl Default for AiModelGuardConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            model_id: "omnisim-guard-0.1b-q4".to_string(),
-            max_ram_mb: 192,
+            model_id: RECOMMENDED_ONNX_MODEL.repo_id.to_string(),
+            model_path: None,
+            max_ram_mb: 256,
             max_input_bytes: 2048,
             timeout_ms: 250,
             block_threshold: 85,
