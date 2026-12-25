@@ -38,12 +38,12 @@ Works directly over encrypted Bluetooth LE (**no server, no paid Apple account**
 - **Loadable Optional Modules**: clipboard sync, notification hub, eSIM, VPN, VoWiFi, hotspot sync, and spam filter (`spam_filter`) can each be toggled independently without affecting core calls or SMS.
 
 ### Recommended Companion: Caller ID & Spam Shield ([YourCallYourRule](https://github.com/choicenew/yourcallyourrule))
-- **Recommended Android app**: pair OmniSIM Bridge with **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** for on-device regex blacklist/whitelist, rule subscriptions, dual-SIM rules, STIR/SHAKEN checks, QuickJS plugins, and WebDAV sync.
-- **How OmniSIM Bridge integrates (`shared-core/crates/omnisim-spam`)**:
-  - **Local filter**: `LocalSpamFilter` evaluates exact/prefix/suffix/wildcard rules with optional `sim_slot` scoping (`Allow` > `Block` > `Silence` > `Unknown`).
-  - **Third-party HTTP lookup**: `SpamProviderConfig::your_call_your_rule(endpoint_url, api_token)` + `query_third_party_spam(...)` sends `GET <endpoint>/v1/check?number=<normalized>&sim=<slot>` (optional `Authorization: Bearer <token>`) and expects `{"verdict": "allow|silence|block|unknown", "label": "...", "score": 0..100}`.
-  - **Fail-open by design**: times out (default `800ms`) or unreachable endpoints return `unknown` so legitimate calls are never dropped.
-  - **Status**: Rust crate, `spam.check` / `spam.verdict` schema events, and the **Link** tab toggle are implemented and tested; you can point it at a YourCallYourRule HTTP bridge or any compatible endpoint.
+- **Recommended install**: pair OmniSIM Bridge with **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** for on-device regex blacklist/whitelist, rule subscriptions, dual-SIM rules, STIR/SHAKEN checks, QuickJS plugins, and WebDAV sync.
+- **Standard Open Contract ([`omnisim.spam.v1`](protocol/schema/spam-provider.md))**: any compatible app can be used for both **lookup (`spam.check` / `spam.verdict`)** and **user labeling/annotation (`spam.label` / `spam.label_ack`)** without hard-coding one vendor:
+  - **PluginJS (`PluginResultChannel`)**: `parse_ycyr_plugin_result` matches YourCallYourRule's real QuickJS plugin output (`source`, `sourceLabel`, `predefinedLabel`, `action`, `count`).
+  - **Android Native IPC (`ContentProvider`)**: standard exported authority (default `com.yours.yourcallyourrule.omnisim.spam`) — `content://<authority>/v1/check?number=<num>&sim=<slot>` for lookup and `content://<authority>/v1/label` for write-back labeling (no on-device HTTP server required).
+  - **Local rules & optional generic HTTP**: `LocalSpamFilter` supports dual-SIM rules + `apply_label`, and `query_third_party_spam` / `label_third_party_spam` support self-hosted HTTP endpoints (note: YourCallYourRule itself is local-first and does **not** run an HTTP server).
+  - **Fail-open by design**: timeouts or errors return `unknown` so legitimate calls are never dropped.
 
 ---
 

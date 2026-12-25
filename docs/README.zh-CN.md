@@ -37,13 +37,13 @@
 - **可选设备 VPN 控制**：通过 REST API / WebUI 接入设备上已运行的 Clash / mihomo 或 V2Ray / Xray。
 - **可选模块按需开关**：剪贴板同步、通知汇聚、eSIM、VPN、VoWiFi、热点同步、骚扰拦截（`spam_filter`）均可独立启停，不影响核心通话与短信。
 
-### 推荐搭配：来电骚扰拦截（[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)）
-- **推荐开源安卓应用**：可搭配 **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** 使用（支持正则黑白名单、规则订阅、双卡独立策略、STIR/SHAKEN 验证、QuickJS 插件与 WebDAV 同步）。
-- **OmniSIM Bridge 接入方式（`shared-core/crates/omnisim-spam`）**：
-  - **本地规则过滤**：`LocalSpamFilter` 支持精确/前缀/后缀/通配符及可选 `sim_slot` 双卡隔离，优先级固定为 `Allow` > `Block` > `Silence` > `Unknown`。
-  - **第三方 HTTP 查询接口**：`SpamProviderConfig::your_call_your_rule(endpoint_url, api_token)` + `query_third_party_spam(...)` 发起 `GET <endpoint>/v1/check?number=<归一化号码>&sim=<卡槽>`（可选 `Authorization: Bearer <token>`），预期返回 JSON：`{"verdict": "allow|silence|block|unknown", "label": "...", "score": 0..100}`。
-  - **默认放行（Fail-Open）**：默认超时 `800ms`，接口超时或不可达时返回 `unknown`，避免误拦截正常来电。
-  - **当前进度**：Rust 查询/规则 crate、`protocol/schema/envelope.json` 中的 `spam.check` / `spam.verdict` 协议事件，以及 Flutter **Link** 页开关均已实现并通过测试；你可直接对接 YourCallYourRule 本地/自建 HTTP 桥或任意兼容接口。
+### 推荐安装：来电骚扰拦截与标注（[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)）
+- **推荐搭配**：推荐安装 **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)**（支持正则黑白名单、规则订阅、双卡独立策略、STIR/SHAKEN 验证、QuickJS 插件与 WebDAV 同步）。
+- **标准开放契约（[`omnisim.spam.v1`](../protocol/schema/spam-provider.md)）**：任何实现该标准接口的 App 或查号源，OmniSIM Bridge 都可以**同时用于来电查询（`spam.check` / `spam.verdict`）和用户反向标注（`spam.label` / `spam.label_ack`）**：
+  - **PluginJS 插件协议（`PluginResultChannel`）**：`parse_ycyr_plugin_result` 直接兼容 YourCallYourRule 现有 QuickJS 插件输出（`source`、`sourceLabel`、`predefinedLabel`、`action`、`count`）。
+  - **Android 原生 IPC（`ContentProvider`）**：标准导出接口（YourCallYourRule 约定 authority 为 `com.yours.yourcallyourrule.omnisim.spam`）—— `content://<authority>/v1/check?number=<号码>&sim=<卡槽>` 查询，`content://<authority>/v1/label` 写入标注（无需本地开 HTTP 服务）。
+  - **本地规则与可选通用 HTTP**：`LocalSpamFilter` 支持双卡本地规则与 `apply_label` 标注更新；`query_third_party_spam` / `label_third_party_spam` 仅用于通用自建 HTTP 查号桥（注：**YourCallYourRule 本身是纯本地应用，不运行 HTTP 服务**）。
+  - **默认放行（Fail-Open）**：超时或接口异常统一返回 `unknown`，避免误拦截正常来电。
 
 ---
 

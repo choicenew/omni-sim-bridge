@@ -36,6 +36,8 @@
         "module.set_enabled",
         "spam.check",
         "spam.verdict",
+        "spam.label",
+        "spam.label_ack",
         "ping",
         "pong"
       ]

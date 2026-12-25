@@ -2,13 +2,19 @@
 // Copyright (c) 2026 choicenew. All rights reserved.
 // See LICENSE in the repository root for full terms.
 
-//! Pluggable incoming-call spam screening and third-party lookup adapter
-//! (supporting **YourCallYourRule** or any compatible HTTP query endpoint).
+//! Open spam-provider contract (`omnisim.spam.v1`) for incoming-call screening
+//! and user labeling/annotation, designed to interoperate with **YourCallYourRule**
+//! or any compatible provider app.
 //!
-//! Zero external dependencies. Local whitelist rules take highest precedence,
-//! rules can be scoped per SIM slot, and third-party lookups fail open
-//! (`SpamVerdict::Unknown`) on timeout or unreachable endpoints so legitimate
-//! calls are never accidentally dropped.
+//! Supported transports (zero external dependencies):
+//! - **Local rules** (`LocalSpamFilter`) with dual-SIM scoping and user labeling
+//! - **YourCallYourRule PluginJS contract** (`parse_ycyr_plugin_result` matching `PluginResultChannel`)
+//! - **Android native IPC contract** (`AndroidSpamProvider` `ContentProvider` URIs for query & label)
+//! - **Optional generic HTTP adapter** (`query_third_party_spam` / `label_third_party_spam`; note
+//!   that YourCallYourRule itself is local-first and does NOT run an HTTP server)
+//!
+//! Local whitelist rules take highest precedence, rules can be scoped per SIM slot,
+//! and third-party lookups fail open (`SpamVerdict::Unknown`) on timeout or error.
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -49,6 +55,18 @@ pub struct SpamCheckResult {
     pub label: Option<String>,
     pub score: Option<u8>,
     pub source: String,
+}
+
+/// User-submitted label/annotation written back to local rules or an external
+/// provider implementing the `omnisim.spam.v1` contract.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpamLabelRequest {
+    pub number: String,
+    pub verdict: SpamVerdict,
+    pub label: Option<String>,
+    pub note: Option<String>,
+    pub sim_slot: Option<u8>,
+    pub reporter: String,
 }
 
 /// Simple deterministic local rule (exact, prefix `+1800*`, suffix `*0000`, or wildcard).
@@ -101,6 +119,24 @@ impl LocalSpamFilter {
 
     pub fn add_rule(&mut self, rule: SpamRule) {
         self.rules.push(rule);
+    }
+
+    /// Applies a user-submitted label/annotation as an exact local rule,
+    /// replacing any previous rule for the same normalized number and SIM slot.
+    pub fn apply_label(&mut self, req: &SpamLabelRequest) {
+        let number = normalize_number(&req.number);
+        if number.is_empty() {
+            return;
+        }
+        self.rules
+            .retain(|r| !(r.pattern == number && r.sim_slot == req.sim_slot));
+        self.rules.push(SpamRule {
+            id: format!("label:{}:{}", req.sim_slot.map(|s| s.to_string()).unwrap_or_else(|| "all".to_string()), number),
+            pattern: number,
+            verdict: req.verdict,
+            sim_slot: req.sim_slot,
+            label: req.label.clone().or_else(|| req.note.clone()),
+        });
     }
 
     /// Evaluates an incoming call number against local rules.
@@ -302,6 +338,154 @@ pub fn query_third_party_spam(
     }
 }
 
+/// Standard Android native IPC `ContentProvider` contract (`omnisim.spam.v1`).
+///
+/// Any Android caller-ID/spam app (such as YourCallYourRule) exporting this
+/// provider can be queried and annotated without running an HTTP server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidSpamProvider {
+    pub authority: String,
+}
+
+impl AndroidSpamProvider {
+    /// Default exported authority convention for YourCallYourRule.
+    pub const YOUR_CALL_YOUR_RULE_AUTHORITY: &'static str =
+        "com.yours.yourcallyourrule.omnisim.spam";
+
+    pub fn your_call_your_rule() -> Self {
+        Self {
+            authority: Self::YOUR_CALL_YOUR_RULE_AUTHORITY.to_string(),
+        }
+    }
+
+    pub fn new(authority: impl Into<String>) -> Self {
+        Self {
+            authority: authority.into().trim().to_string(),
+        }
+    }
+
+    pub fn build_query_uri(&self, raw_number: &str, sim_slot: u8) -> String {
+        let number = normalize_number(raw_number);
+        format!(
+            "content://{}/v1/check?number={number}&sim={sim_slot}",
+            self.authority
+        )
+    }
+
+    pub fn build_label_uri(&self) -> String {
+        format!("content://{}/v1/label", self.authority)
+    }
+}
+
+/// Parses a real **YourCallYourRule** QuickJS `PluginResultChannel` JSON payload:
+/// `{"requestId":"...","success":true,"source":"...","sourceLabel":"...","predefinedLabel":"...","action":"block","count":42}`
+///
+/// Fails open (`SpamVerdict::Unknown`) if `success` is `false` or JSON is invalid.
+pub fn parse_ycyr_plugin_result(raw_number: &str, json: &str) -> SpamCheckResult {
+    let number = normalize_number(raw_number);
+    let source = extract_json_string(json, "source")
+        .unwrap_or_else(|| "yourcallyourrule_plugin".to_string());
+    let is_success = json
+        .find("\"success\"")
+        .and_then(|i| json[i + 9..].trim_start().strip_prefix(':'))
+        .map(|rest| rest.trim_start().starts_with("true"))
+        .unwrap_or(false);
+    if !is_success {
+        return SpamCheckResult {
+            number,
+            verdict: SpamVerdict::Unknown,
+            label: None,
+            score: None,
+            source,
+        };
+    }
+    let verdict = extract_json_string(json, "action")
+        .map(|a| SpamVerdict::from_wire(&a))
+        .unwrap_or(SpamVerdict::Unknown);
+    let label = extract_json_string(json, "sourceLabel")
+        .or_else(|| extract_json_string(json, "predefinedLabel"));
+    let count = extract_json_u8(json, "count");
+    SpamCheckResult {
+        number,
+        verdict,
+        label,
+        score: count,
+        source,
+    }
+}
+
+/// Sends a user label/annotation to a generic `omnisim.spam.v1` HTTP endpoint
+/// via `POST /v1/label`. Returns `true` on HTTP 2xx, `false` otherwise.
+pub fn label_third_party_spam(cfg: &SpamProviderConfig, req: &SpamLabelRequest) -> bool {
+    if !cfg.enabled {
+        return false;
+    }
+    let Some((host, port, base_path)) = parse_http_url(&cfg.endpoint_url) else {
+        return false;
+    };
+    let timeout = Duration::from_millis(cfg.timeout_ms.max(50));
+    let Ok(mut addrs) = format!("{host}:{port}").to_socket_addrs() else {
+        return false;
+    };
+    let Some(addr) = addrs.next() else {
+        return false;
+    };
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, timeout) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(timeout));
+    let _ = stream.set_write_timeout(Some(timeout));
+
+    let number = normalize_number(&req.number);
+    let escape = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    let label_json = req
+        .label
+        .as_deref()
+        .map(|v| format!("\"{}\"", escape(v)))
+        .unwrap_or_else(|| "null".to_string());
+    let note_json = req
+        .note
+        .as_deref()
+        .map(|v| format!("\"{}\"", escape(v)))
+        .unwrap_or_else(|| "null".to_string());
+    let sim_json = req
+        .sim_slot
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| "null".to_string());
+    let body = format!(
+        r#"{{"number":"{number}","verdict":"{}","label":{label_json},"note":{note_json},"sim_slot":{sim_json},"reporter":"{}"}}"#,
+        req.verdict.as_wire(),
+        escape(&req.reporter),
+    );
+    let path = if base_path.is_empty() {
+        "/v1/label".to_string()
+    } else {
+        format!("{base_path}/v1/label")
+    };
+    let mut http_req = format!(
+        "POST {path} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    if let Some(tok) = &cfg.api_token {
+        http_req.push_str(&format!("Authorization: Bearer {tok}\r\n"));
+    }
+    http_req.push_str("\r\n");
+    http_req.push_str(&body);
+
+    if stream.write_all(http_req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buf = Vec::new();
+    if stream.read_to_end(&mut buf).is_err() {
+        return false;
+    }
+    let text = String::from_utf8_lossy(&buf);
+    text.lines()
+        .next()
+        .map(|status| status.contains(" 200") || status.contains(" 201") || status.contains(" 204"))
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,23 +523,96 @@ mod tests {
     }
 
     #[test]
-    fn third_party_yourcallyourrule_query_and_fail_open() {
+    fn local_filter_apply_label_updates_exact_rule() {
+        let mut filter = LocalSpamFilter::new(true);
+        filter.apply_label(&SpamLabelRequest {
+            number: "+1 555-0222".to_string(),
+            verdict: SpamVerdict::Block,
+            label: Some("Scam".to_string()),
+            note: Some("Reported from OmniSIM".to_string()),
+            sim_slot: Some(1),
+            reporter: "omnisim".to_string(),
+        });
+        let res = filter.check("+15550222", 1);
+        assert_eq!(res.verdict, SpamVerdict::Block);
+        assert_eq!(res.label.as_deref(), Some("Scam"));
+
+        filter.apply_label(&SpamLabelRequest {
+            number: "+15550222".to_string(),
+            verdict: SpamVerdict::Allow,
+            label: Some("Courier".to_string()),
+            note: None,
+            sim_slot: Some(1),
+            reporter: "omnisim".to_string(),
+        });
+        let updated = filter.check("+15550222", 1);
+        assert_eq!(updated.verdict, SpamVerdict::Allow);
+        assert_eq!(updated.label.as_deref(), Some("Courier"));
+    }
+
+    #[test]
+    fn parse_ycyr_plugin_result_handles_block_and_failure() {
+        let ok_json = r#"{"requestId":"r1","success":true,"source":"TestPlugin","sourceLabel":"Scam","predefinedLabel":"Fraud Scam Likely","action":"block","count":42}"#;
+        let res = parse_ycyr_plugin_result("+1 (555) 888-9999", ok_json);
+        assert_eq!(res.number, "+15558889999");
+        assert_eq!(res.verdict, SpamVerdict::Block);
+        assert_eq!(res.label.as_deref(), Some("Scam"));
+        assert_eq!(res.score, Some(42));
+        assert_eq!(res.source, "TestPlugin");
+
+        let err_json = r#"{"requestId":"r2","success":false,"error":"timeout"}"#;
+        let safe = parse_ycyr_plugin_result("+15558889999", err_json);
+        assert_eq!(safe.verdict, SpamVerdict::Unknown);
+    }
+
+    #[test]
+    fn android_content_provider_uris_follow_contract() {
+        let provider = AndroidSpamProvider::your_call_your_rule();
+        assert_eq!(
+            provider.build_query_uri("+1 555-0100", 0),
+            "content://com.yours.yourcallyourrule.omnisim.spam/v1/check?number=+15550100&sim=0"
+        );
+        assert_eq!(
+            provider.build_label_uri(),
+            "content://com.yours.yourcallyourrule.omnisim.spam/v1/label"
+        );
+    }
+
+    #[test]
+    fn third_party_http_query_label_and_fail_open() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
 
         let server = thread::spawn(move || {
-            let (mut sock, _) = listener.accept().unwrap();
-            let mut buf = [0u8; 1024];
-            let n = sock.read(&mut buf).unwrap();
-            let req = String::from_utf8_lossy(&buf[..n]);
-            assert!(req.contains("/v1/check?number=+15550999&sim=1"));
-            assert!(req.contains("Authorization: Bearer ycyr-key"));
-            let body = r#"{"verdict":"block","label":"Spam / YourCallYourRule","score":95}"#;
-            let resp = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-            sock.write_all(resp.as_bytes()).unwrap();
+            // 1. GET /v1/check
+            {
+                let (mut sock, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 1024];
+                let n = sock.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                assert!(req.contains("/v1/check?number=+15550999&sim=1"));
+                assert!(req.contains("Authorization: Bearer ycyr-key"));
+                let body = r#"{"verdict":"block","label":"Spam / ThirdParty","score":95}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                sock.write_all(resp.as_bytes()).unwrap();
+            }
+
+            // 2. POST /v1/label
+            {
+                let (mut sock2, _) = listener.accept().unwrap();
+                let mut buf2 = [0u8; 2048];
+                let n2 = sock2.read(&mut buf2).unwrap();
+                let req2 = String::from_utf8_lossy(&buf2[..n2]);
+                assert!(req2.starts_with("POST /v1/label HTTP/1.1"));
+                assert!(req2.contains(r#""number":"+15550999""#));
+                assert!(req2.contains(r#""verdict":"block""#));
+                assert!(req2.contains(r#""label":"Telemarketer""#));
+                let ok = "HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                sock2.write_all(ok.as_bytes()).unwrap();
+            }
         });
 
         let cfg = SpamProviderConfig::your_call_your_rule(
@@ -364,9 +621,22 @@ mod tests {
         );
         let res = query_third_party_spam(&cfg, "+1 555-0999", 1);
         assert_eq!(res.verdict, SpamVerdict::Block);
-        assert_eq!(res.label.as_deref(), Some("Spam / YourCallYourRule"));
+        assert_eq!(res.label.as_deref(), Some("Spam / ThirdParty"));
         assert_eq!(res.score, Some(95));
         assert_eq!(res.source, "yourcallyourrule");
+
+        let labeled = label_third_party_spam(
+            &cfg,
+            &SpamLabelRequest {
+                number: "+1 555-0999".to_string(),
+                verdict: SpamVerdict::Block,
+                label: Some("Telemarketer".to_string()),
+                note: Some("cold call".to_string()),
+                sim_slot: Some(1),
+                reporter: "omnisim".to_string(),
+            },
+        );
+        assert!(labeled);
         server.join().unwrap();
 
         // Unreachable endpoint must fail open (Unknown), never block a real call.
