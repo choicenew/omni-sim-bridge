@@ -2,7 +2,7 @@
 
 Vetted open-source repositories discovered via GitHub search (`gh search repos` on 2026-12-22) for extending **OmniSIM Bridge** across USB/4G dongles, eSIM/eUICC (`lpac`), OpenWrt/Debian modems, and Rust SIP/IKEv2/WebRTC networking.
 
-> **License Hygiene Rule:** Only **MIT / Apache-2.0 / BSD / Unlicense** code may be directly integrated into `omni-sim-bridge` (which is **MIT**). **GPL-3.0 / AGPL-3.0** tools must be invoked only as external OS processes/packages or referenced strictly for clean-room design. Verify custom/`Other` licenses before copying any code.
+> **License Hygiene Rule:** Only **MIT / Apache-2.0 / BSD / Unlicense** code may be directly integrated into `omni-sim-bridge` (which is **`LicenseRef-OmniSIM-Noncommercial`**, Source-Available Noncommercial — All Rights Reserved, choicenew). **GPL-3.0 / AGPL-3.0** tools must be invoked only as external OS processes/packages or referenced strictly for clean-room design. Verify custom/`Other` licenses before copying any code.
 
 ---
 
@@ -28,7 +28,7 @@ Vetted open-source repositories discovered via GitHub search (`gh search repos` 
 | [chenxuuu/sms_forwarding](https://github.com/chenxuuu/sms_forwarding) | 1,697 | **MIT** | HTML / C | `git clone --depth=1 https://github.com/chenxuuu/sms_forwarding.git` | MIT reference for low-cost ML307+ESP32C3 hardware SMS forwarding & eSIM management node. |
 | [creamlike1024/EasyLPAC](https://github.com/creamlike1024/EasyLPAC) | 847 | **MIT** | Go | `git clone --depth=1 https://github.com/creamlike1024/EasyLPAC.git` | MIT reference for driving `lpac` CLI JSON output & eUICC profile UX; mirror schemas in `shared-core/crates/omnisim-modem/` and `app-flutter/`. |
 | [EsimMoe/MiniLPA](https://github.com/EsimMoe/MiniLPA) | 791 | AGPL-3.0 | Kotlin | `git clone --depth=1 https://github.com/EsimMoe/MiniLPA.git` | Clean-room UX reference only (AGPL-3.0) for Android/desktop LPA workflows. |
-| [estkme-group/lpac](https://github.com/estkme-group/lpac) | 781 | AGPL-3.0 | C | `git clone --depth=1 https://github.com/estkme-group/lpac.git` | **Primary runtime CLI dependency** (invoke as external subprocess only — do not link into MIT binaries). Supports QMI/MBIM/AT/PC/SC APDU backends for `adapters/debian/` & `omnisim-modem`. |
+| [estkme-group/lpac](https://github.com/estkme-group/lpac) | 781 | AGPL-3.0 | C | `git clone --depth=1 https://github.com/estkme-group/lpac.git` | **Primary runtime CLI dependency** (invoke as external subprocess only — do not link into `omni-sim-bridge` binaries). Supports QMI/MBIM/AT/PC/SC APDU backends for `adapters/debian/` & `omnisim-modem`. |
 | [iebb/NekokoLPA2](https://github.com/iebb/NekokoLPA2) | 584 | **MIT** | Dart | `git clone --depth=1 https://github.com/iebb/NekokoLPA2.git` | **Top Flutter/Dart match (MIT):** Direct architectural/UI reference for integrating eSIM profile switching into `app-flutter/`. |
 | [Laiqingde/esim-local-manager](https://github.com/Laiqingde/esim-local-manager) | 32 | **MIT** | C | `git clone --depth=1 https://github.com/Laiqingde/esim-local-manager.git` | MIT reference for Android root `lpac` QMI/QRTR direct eUICC control (useful for `android-agent/` / `android/helper/`). |
 | [skyrocketingHong/EC25Toolbox](https://github.com/skyrocketingHong/EC25Toolbox) | 22 | AGPL-3.0 | Swift | `git clone --depth=1 https://github.com/skyrocketingHong/EC25Toolbox.git` | Clean-room reference only (AGPL-3.0) for EC25 macOS/Swift eUICC, SMS, GNSS, and call control. |

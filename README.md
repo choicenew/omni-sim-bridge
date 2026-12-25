@@ -7,13 +7,20 @@ Works directly over encrypted Bluetooth LE (**no server, no paid Apple account**
 **English** · **[简体中文](docs/README.zh-CN.md)** · **[Quick Start](docs/QUICK_START.md)**
 
 <p align="center">
-  <img src="docs/screenshots/keypad.png" width="160" alt="Keypad" />
-  <img src="docs/screenshots/messages.png" width="160" alt="Messages & Quick Reply" />
-  <img src="docs/screenshots/recents.png" width="160" alt="Recents" />
-  <img src="docs/screenshots/contacts.png" width="160" alt="Contacts" />
-  <img src="docs/screenshots/link.png" width="160" alt="Link, SIP, VPN & Routing" />
+  <img src="docs/screenshots/keypad.png" width="150" alt="Keypad" />
+  <img src="docs/screenshots/messages.png" width="150" alt="Messages & OTP" />
+  <img src="docs/screenshots/recents.png" width="150" alt="Recents" />
+  <img src="docs/screenshots/contacts.png" width="150" alt="Contacts" />
+  <img src="docs/screenshots/link.png" width="150" alt="Link & Routing" />
 </p>
-<p align="center"><sub>Keypad · Messages & Quick Reply · Recents · Contacts · Link & Routing (rendered from <code>app-flutter/</code>)</sub></p>
+<p align="center">
+  <img src="docs/screenshots/keypad_sim2.png" width="150" alt="SIM 2 Guard & VoWLAN" />
+  <img src="docs/screenshots/messages_quick_reply.png" width="150" alt="Cross-Device Quick Reply" />
+  <img src="docs/screenshots/link_sip.png" width="150" alt="Local SIP & Multi-Device Ring" />
+  <img src="docs/screenshots/link_vpn.png" width="150" alt="VPN Controller & Spam Shield" />
+  <img src="docs/screenshots/link_pairing.png" width="150" alt="Pairing, Role & eSIM" />
+</p>
+<p align="center"><sub>Core tabs (top) & expanded feature views (bottom), rendered from <code>app-flutter/</code></sub></p>
 
 ---
 
@@ -38,7 +45,7 @@ Works directly over encrypted Bluetooth LE (**no server, no paid Apple account**
 - **Loadable Optional Modules**: clipboard sync, notification hub, eSIM, VPN, VoWiFi, hotspot sync, and spam filter (`spam_filter`) can each be toggled independently without affecting core calls or SMS.
 
 ### Recommended Companion: Caller ID & Spam Shield ([YourCallYourRule](https://github.com/choicenew/yourcallyourrule))
-- **Recommended install**: pair OmniSIM Bridge with **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** for on-device regex blacklist/whitelist, rule subscriptions, dual-SIM rules, STIR/SHAKEN checks, QuickJS plugins, and WebDAV sync.
+- **Recommended install**: pair OmniSIM Bridge with **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** ([full feature & integration guide](docs/YOURCALLYOURRULE.md)) for on-device regex blacklist/whitelist, rule subscriptions, dual-SIM rules, STIR/SHAKEN checks, QuickJS plugins, and WebDAV sync.
 - **Standard Open Contract ([`omnisim.spam.v1`](protocol/schema/spam-provider.md))**: any compatible app can be used for both **lookup (`spam.check` / `spam.verdict`)** and **user labeling/annotation (`spam.label` / `spam.label_ack`)** without hard-coding one vendor:
   - **PluginJS (`PluginResultChannel`)**: `parse_ycyr_plugin_result` matches YourCallYourRule's real QuickJS plugin output (`source`, `sourceLabel`, `predefinedLabel`, `action`, `count`).
   - **Android Native IPC (`ContentProvider`)**: standard exported authority (default `com.yours.yourcallyourrule.omnisim.spam`) — `content://<authority>/v1/check?number=<num>&sim=<slot>` for lookup and `content://<authority>/v1/label` for write-back labeling (no on-device HTTP server required).

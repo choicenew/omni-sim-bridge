@@ -67,7 +67,7 @@ void main() {
       Directory('/opt/flutter/bin/cache/artifacts/material_fonts').existsSync();
 
   testWidgets(
-    'capture real UI screenshots of all 5 OmniSIM Bridge tabs',
+    'capture real UI screenshots of OmniSIM Bridge tabs, dialogs, and cards',
     (WidgetTester tester) async {
       await tester.runAsync(_loadRealFonts);
 
@@ -90,31 +90,115 @@ void main() {
 
       final outDir = '${Directory.current.path}/../docs/screenshots';
 
-      // 1. Keypad
+      // 1. Keypad (default SIM 1)
       await _savePng(tester, key, '$outDir/keypad.png');
 
-      // 2. Messages (with OTP chips + Cross-Device Notifications)
+      // 2. Keypad (SIM 2 + VoWLAN + dialed number)
+      await tester.tap(find.text('SIM 2'));
+      await tester.tap(find.text('VoWLAN'));
+      for (final digit in ['4', '1', '5', '5', '5', '5', '0', '1', '9', '9']) {
+        await tester.tap(find.widgetWithText(FilledButton, digit));
+      }
+      await _savePng(tester, key, '$outDir/keypad_sim2.png');
+
+      // 3. Messages (with OTP chips + Cross-Device Notifications)
       await tester.tap(find.text('Messages'));
       await _savePng(tester, key, '$outDir/messages.png');
 
-      // 3. Recents
+      // 4. Messages Quick Reply modal dialog
+      final quickReplyBtn = find.text('Quick Reply').first;
+      await tester.ensureVisible(quickReplyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(quickReplyBtn);
+      await _savePng(tester, key, '$outDir/messages_quick_reply.png');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // 5. Recents
       await tester.tap(find.text('Recents'));
       await _savePng(tester, key, '$outDir/recents.png');
 
-      // 4. Contacts
+      // 6. Contacts
       await tester.tap(find.text('Contacts'));
       await _savePng(tester, key, '$outDir/contacts.png');
 
-      // 5. Link (Daemon, Pairing, Local SIP, Hotspot Upstream, VPN, eSIM, Keep-Alive)
+      // 7. Link (overview, collapsed cards)
       await tester.tap(find.text('Link'));
       await _savePng(tester, key, '$outDir/link.png');
 
+      // 8. Link — Local SIP & Multi-Device Ring expanded
+      final sipTile = find.text('Local SIP & Multi-Device Ring');
+      await tester.ensureVisible(sipTile);
+      await tester.pumpAndSettle();
+      await tester.tap(sipTile);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await Scrollable.ensureVisible(
+          tester.element(sipTile),
+          alignment: 0.0,
+          duration: Duration.zero,
+        );
+      });
+      await tester.pumpAndSettle();
+      await _savePng(tester, key, '$outDir/link_sip.png');
+      // Collapse SIP tile to keep subsequent shots focused
+      await tester.tap(sipTile);
+      await tester.pumpAndSettle();
+
+      // 9. Link — VPN Controller expanded & enabled
+      final vpnTile = find.text('VPN Controller (Clash / V2Ray / WebUI)');
+      await tester.ensureVisible(vpnTile);
+      await tester.pumpAndSettle();
+      await tester.tap(vpnTile);
+      await tester.pumpAndSettle();
+      final vpnSwitch = find.text('Enable VPN Controller');
+      await tester.ensureVisible(vpnSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(vpnSwitch);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await Scrollable.ensureVisible(
+          tester.element(vpnTile),
+          alignment: 0.0,
+          duration: Duration.zero,
+        );
+      });
+      await tester.pumpAndSettle();
+      await _savePng(tester, key, '$outDir/link_vpn.png');
+      // Collapse VPN tile
+      await tester.tap(vpnTile);
+      await tester.pumpAndSettle();
+
+      // 10. Link — VoWLAN / Tailscale Pairing expanded (scrolled down to show pairing + mesh + eSIM + keep-alive)
+      final pairingTile = find.text('VoWLAN / Tailscale Pairing');
+      await tester.scrollUntilVisible(
+        pairingTile,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(pairingTile);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await Scrollable.ensureVisible(
+          tester.element(pairingTile),
+          alignment: 0.0,
+          duration: Duration.zero,
+        );
+      });
+      await tester.pumpAndSettle();
+      await _savePng(tester, key, '$outDir/link_pairing.png');
+
       for (final name in [
         'keypad.png',
+        'keypad_sim2.png',
         'messages.png',
+        'messages_quick_reply.png',
         'recents.png',
         'contacts.png',
         'link.png',
+        'link_sip.png',
+        'link_vpn.png',
+        'link_pairing.png',
       ]) {
         final f = File('$outDir/$name');
         expect(f.existsSync(), isTrue);

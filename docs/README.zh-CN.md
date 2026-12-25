@@ -7,13 +7,20 @@
 **[English](../README.md)** · **简体中文** · **[3 分钟快速上手](QUICK_START.md)**
 
 <p align="center">
-  <img src="screenshots/keypad.png" width="160" alt="拨号盘" />
-  <img src="screenshots/messages.png" width="160" alt="短信与通知快速回复" />
-  <img src="screenshots/recents.png" width="160" alt="通话记录" />
-  <img src="screenshots/contacts.png" width="160" alt="联系人" />
-  <img src="screenshots/link.png" width="160" alt="连接、SIP、VPN 与路由" />
+  <img src="screenshots/keypad.png" width="150" alt="拨号盘" />
+  <img src="screenshots/messages.png" width="150" alt="短信与验证码" />
+  <img src="screenshots/recents.png" width="150" alt="通话记录" />
+  <img src="screenshots/contacts.png" width="150" alt="联系人" />
+  <img src="screenshots/link.png" width="150" alt="连接与路由" />
 </p>
-<p align="center"><sub>拨号盘 · 短信与跨端快速回复 · 通话记录 · 联系人 · 连接与路由（由 <code>app-flutter/</code> 实际渲染）</sub></p>
+<p align="center">
+  <img src="screenshots/keypad_sim2.png" width="150" alt="副卡防误拨与 VoWLAN" />
+  <img src="screenshots/messages_quick_reply.png" width="150" alt="跨设备通知快速回复" />
+  <img src="screenshots/link_sip.png" width="150" alt="本地 SIP 与多端并行响铃" />
+  <img src="screenshots/link_vpn.png" width="150" alt="VPN 控制与骚扰拦截" />
+  <img src="screenshots/link_pairing.png" width="150" alt="配对、角色与 eSIM" />
+</p>
+<p align="center"><sub>基础五大视图（上）与展开功能视图（下），均由 <code>app-flutter/</code> 实际渲染</sub></p>
 
 ---
 
@@ -38,7 +45,7 @@
 - **可选模块按需开关**：剪贴板同步、通知汇聚、eSIM、VPN、VoWiFi、热点同步、骚扰拦截（`spam_filter`）均可独立启停，不影响核心通话与短信。
 
 ### 推荐安装：来电骚扰拦截与标注（[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)）
-- **推荐搭配**：推荐安装 **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)**（支持正则黑白名单、规则订阅、双卡独立策略、STIR/SHAKEN 验证、QuickJS 插件与 WebDAV 同步）。
+- **推荐搭配**：推荐安装 **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)**（[完整功能与接入指南](YOURCALLYOURRULE.md)），支持正则黑白名单、规则订阅、双卡独立策略、STIR/SHAKEN 验证、QuickJS 插件与 WebDAV 同步。
 - **标准开放契约（[`omnisim.spam.v1`](../protocol/schema/spam-provider.md)）**：任何实现该标准接口的 App 或查号源，OmniSIM Bridge 都可以**同时用于来电查询（`spam.check` / `spam.verdict`）和用户反向标注（`spam.label` / `spam.label_ack`）**：
   - **PluginJS 插件协议（`PluginResultChannel`）**：`parse_ycyr_plugin_result` 直接兼容 YourCallYourRule 现有 QuickJS 插件输出（`source`、`sourceLabel`、`predefinedLabel`、`action`、`count`）。
   - **Android 原生 IPC（`ContentProvider`）**：标准导出接口（YourCallYourRule 约定 authority 为 `com.yours.yourcallyourrule.omnisim.spam`）—— `content://<authority>/v1/check?number=<号码>&sim=<卡槽>` 查询，`content://<authority>/v1/label` 写入标注（无需本地开 HTTP 服务）。

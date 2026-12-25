@@ -1,6 +1,6 @@
 # Reference Repository Integration Matrix
 
-This document audits the 4 core reference repositories behind **OmniSIM Bridge** (`omni-sim-bridge`), tracks feature parity (**Done** / **In-Progress** / **Missing**) with real source paths, and enforces strict **MIT license hygiene**.
+This document audits the 4 core reference repositories behind **OmniSIM Bridge** (`omni-sim-bridge`), tracks feature parity (**Done** / **In-Progress** / **Missing**) with real source paths, and enforces strict **license hygiene** for `omni-sim-bridge` (**`LicenseRef-OmniSIM-Noncommercial`**, Source-Available Noncommercial — All Rights Reserved, choicenew).
 
 ## License Hygiene Summary
 
