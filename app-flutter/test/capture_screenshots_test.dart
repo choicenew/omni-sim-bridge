@@ -80,12 +80,9 @@ void main() {
       await tester.pumpWidget(
         RepaintBoundary(
           key: key,
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(
-              fontFamily: 'Roboto',
-              fontFamilyFallback: ['NotoSansCJK'],
-            ),
-            child: const OmniSimApp(),
+          child: const OmniSimApp(
+            fontFamily: 'Roboto',
+            fontFamilyFallback: ['NotoSansCJK'],
           ),
         ),
       );

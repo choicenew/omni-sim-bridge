@@ -12,9 +12,16 @@ void main() {
 }
 
 class OmniSimApp extends StatelessWidget {
-  const OmniSimApp({super.key, this.platform});
+  const OmniSimApp({
+    super.key,
+    this.platform,
+    this.fontFamily,
+    this.fontFamilyFallback,
+  });
 
   final OmniSimPlatform? platform;
+  final String? fontFamily;
+  final List<String>? fontFamilyFallback;
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +36,16 @@ class OmniSimApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         scaffoldBackgroundColor: const Color(0xFF0B0F17),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0B0F17),
+        appBarTheme: AppBarTheme(
+          backgroundColor: const Color(0xFF0B0F17),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           titleTextStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             fontSize: 20,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
