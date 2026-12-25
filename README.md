@@ -35,7 +35,15 @@ Works directly over encrypted Bluetooth LE (**no server, no paid Apple account**
 - **STK Remote eSIM Switching (Android)**: wake screen, switch profile via SIM Toolkit menu, sleep, and verify ICCID registration.
 - **Unlimited Multi-eUICC Pool**: manage multiple eUICC chips isolated by `EID` with tags, regions, favorites, search, and pagination (backed by external `lpac` CLI).
 - **Optional VPN Controller**: control an existing Clash/mihomo or V2Ray/Xray REST/WebUI endpoint.
-- **Loadable Optional Modules**: clipboard sync, notification hub, eSIM, VPN, VoWiFi, and hotspot sync can each be toggled independently without affecting core calls or SMS.
+- **Loadable Optional Modules**: clipboard sync, notification hub, eSIM, VPN, VoWiFi, hotspot sync, and spam filter (`spam_filter`) can each be toggled independently without affecting core calls or SMS.
+
+### Recommended Companion: Caller ID & Spam Shield ([YourCallYourRule](https://github.com/choicenew/yourcallyourrule))
+- **Recommended Android app**: pair OmniSIM Bridge with **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** for on-device regex blacklist/whitelist, rule subscriptions, dual-SIM rules, STIR/SHAKEN checks, QuickJS plugins, and WebDAV sync.
+- **How OmniSIM Bridge integrates (`shared-core/crates/omnisim-spam`)**:
+  - **Local filter**: `LocalSpamFilter` evaluates exact/prefix/suffix/wildcard rules with optional `sim_slot` scoping (`Allow` > `Block` > `Silence` > `Unknown`).
+  - **Third-party HTTP lookup**: `SpamProviderConfig::your_call_your_rule(endpoint_url, api_token)` + `query_third_party_spam(...)` sends `GET <endpoint>/v1/check?number=<normalized>&sim=<slot>` (optional `Authorization: Bearer <token>`) and expects `{"verdict": "allow|silence|block|unknown", "label": "...", "score": 0..100}`.
+  - **Fail-open by design**: times out (default `800ms`) or unreachable endpoints return `unknown` so legitimate calls are never dropped.
+  - **Status**: Rust crate, `spam.check` / `spam.verdict` schema events, and the **Link** tab toggle are implemented and tested; you can point it at a YourCallYourRule HTTP bridge or any compatible endpoint.
 
 ---
 

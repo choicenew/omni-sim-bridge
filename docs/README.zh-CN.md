@@ -35,7 +35,15 @@
 - **普通安卓机 STK 切 eSIM**：支持自动亮屏、通过 SIM 卡 STK 菜单切换目标配置并校验 ICCID。
 - **无限量多 eUICC 管理**：按 `EID` 隔离多张物理 eUICC 芯片，支持标签、地区、收藏、搜索与分页（搭配外部 `lpac` CLI）。
 - **可选设备 VPN 控制**：通过 REST API / WebUI 接入设备上已运行的 Clash / mihomo 或 V2Ray / Xray。
-- **可选模块按需开关**：剪贴板同步、通知汇聚、eSIM、VPN、VoWiFi、热点同步均可独立启停，不影响核心通话与短信。
+- **可选模块按需开关**：剪贴板同步、通知汇聚、eSIM、VPN、VoWiFi、热点同步、骚扰拦截（`spam_filter`）均可独立启停，不影响核心通话与短信。
+
+### 推荐搭配：来电骚扰拦截（[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)）
+- **推荐开源安卓应用**：可搭配 **[YourCallYourRule](https://github.com/choicenew/yourcallyourrule)** 使用（支持正则黑白名单、规则订阅、双卡独立策略、STIR/SHAKEN 验证、QuickJS 插件与 WebDAV 同步）。
+- **OmniSIM Bridge 接入方式（`shared-core/crates/omnisim-spam`）**：
+  - **本地规则过滤**：`LocalSpamFilter` 支持精确/前缀/后缀/通配符及可选 `sim_slot` 双卡隔离，优先级固定为 `Allow` > `Block` > `Silence` > `Unknown`。
+  - **第三方 HTTP 查询接口**：`SpamProviderConfig::your_call_your_rule(endpoint_url, api_token)` + `query_third_party_spam(...)` 发起 `GET <endpoint>/v1/check?number=<归一化号码>&sim=<卡槽>`（可选 `Authorization: Bearer <token>`），预期返回 JSON：`{"verdict": "allow|silence|block|unknown", "label": "...", "score": 0..100}`。
+  - **默认放行（Fail-Open）**：默认超时 `800ms`，接口超时或不可达时返回 `unknown`，避免误拦截正常来电。
+  - **当前进度**：Rust 查询/规则 crate、`protocol/schema/envelope.json` 中的 `spam.check` / `spam.verdict` 协议事件，以及 Flutter **Link** 页开关均已实现并通过测试；你可直接对接 YourCallYourRule 本地/自建 HTTP 桥或任意兼容接口。
 
 ---
 
