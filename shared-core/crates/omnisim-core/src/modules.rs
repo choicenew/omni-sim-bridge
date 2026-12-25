@@ -17,6 +17,7 @@ pub enum OptionalModule {
     Vpn,
     VoWifi,
     HotspotSync,
+    SpamFilter,
 }
 
 impl OptionalModule {
@@ -29,6 +30,7 @@ impl OptionalModule {
             OptionalModule::Vpn => "vpn",
             OptionalModule::VoWifi => "vowifi",
             OptionalModule::HotspotSync => "hotspot_sync",
+            OptionalModule::SpamFilter => "spam_filter",
         }
     }
 
@@ -41,11 +43,12 @@ impl OptionalModule {
             "vpn" => Some(OptionalModule::Vpn),
             "vowifi" => Some(OptionalModule::VoWifi),
             "hotspot_sync" => Some(OptionalModule::HotspotSync),
+            "spam_filter" => Some(OptionalModule::SpamFilter),
             _ => None,
         }
     }
 
-    pub const ALL: [OptionalModule; 7] = [
+    pub const ALL: [OptionalModule; 8] = [
         OptionalModule::Notify,
         OptionalModule::Clipboard,
         OptionalModule::FileDrop,
@@ -53,6 +56,7 @@ impl OptionalModule {
         OptionalModule::Vpn,
         OptionalModule::VoWifi,
         OptionalModule::HotspotSync,
+        OptionalModule::SpamFilter,
     ];
 }
 

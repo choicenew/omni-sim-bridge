@@ -365,6 +365,10 @@ name = "omnisim-sms"
 version = "0.1.0"
 
 [[package]]
+name = "omnisim-spam"
+version = "0.1.0"
+
+[[package]]
 name = "omnisim-vowifi"
 version = "0.1.0"
 dependencies = [

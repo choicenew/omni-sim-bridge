@@ -19,8 +19,9 @@ class OmniSimApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF4F8CFF),
+      seedColor: const Color(0xFF5C9BFF),
       brightness: Brightness.dark,
+      surface: const Color(0xFF131A26),
     );
     return MaterialApp(
       title: 'OmniSIM Bridge',
@@ -28,7 +29,56 @@ class OmniSimApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
-        scaffoldBackgroundColor: const Color(0xFF0E1116),
+        scaffoldBackgroundColor: const Color(0xFF0B0F17),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF0B0F17),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          titleTextStyle: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+            color: Colors.white,
+          ),
+        ),
+        cardTheme: CardThemeData(
+          color: const Color(0xFF131A26),
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFF222E42), width: 1),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFF0E141F),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFF263349)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFF263349)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFF5C9BFF), width: 1.5),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF0E131D),
+          indicatorColor: const Color(0xFF223552),
+          surfaceTintColor: Colors.transparent,
+          height: 68,
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF1B2434),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
       ),
       home: OmniSimHomeScreen(platform: platform),
     );
@@ -57,6 +107,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
   late final TextEditingController _daemonUrlController;
   bool _daemonSyncing = false;
   String _daemonStatus = 'Not synced';
+  bool _spamShieldEnabled = true;
 
   @override
   void initState() {
@@ -1110,7 +1161,26 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                 setState(() => _state = _state.copyWith(notificationsEnabled: val)),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
+        Card(
+          child: SwitchListTile(
+            secondary: Icon(
+              Icons.shield_outlined,
+              color: _spamShieldEnabled
+                  ? const Color(0xFF2DD4A0)
+                  : Colors.white54,
+            ),
+            title: const Text('Spam Shield (YourCallYourRule)'),
+            subtitle: Text(
+              _spamShieldEnabled
+                  ? 'Third-party lookup enabled · fails open on timeout'
+                  : 'Paused (local rules & remote lookup off)',
+            ),
+            value: _spamShieldEnabled,
+            onChanged: (val) => setState(() => _spamShieldEnabled = val),
+          ),
+        ),
+        const SizedBox(height: 10),
         Card(
           color: const Color(0xFF171C26),
           child: ListTile(

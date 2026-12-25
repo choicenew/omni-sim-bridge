@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-spam"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-OmniSIM-Noncommercial"
+description = "Pluggable incoming-call spam screening & YourCallYourRule third-party lookup adapter for OmniSIM Bridge"
+
+[dependencies]
