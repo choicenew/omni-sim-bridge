@@ -38,6 +38,11 @@
         "spam.verdict",
         "spam.label",
         "spam.label_ack",
+        "call.record_start",
+        "call.record_stop",
+        "ai.guard_check",
+        "ai.guard_verdict",
+        "notify.direction_set",
         "ping",
         "pong"
       ]

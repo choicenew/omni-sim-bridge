@@ -1,0 +1,8 @@
+[package]
+name = "omnisim-ai"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-OmniSIM-Noncommercial"
+description = "Opt-in call recording controller and lightweight 0.1B on-device AI model guard for OmniSIM Bridge"
+
+[dependencies]

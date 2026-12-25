@@ -193,11 +193,104 @@ impl NotificationDeduplicator {
     }
 }
 
+/// Direction in which aggregated notifications flow across devices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotifyDirection {
+    /// Default: spare SIM holder / hotspot forwards notifications to the daily primary phone.
+    ToPrimary,
+    /// Car Mode: primary phone (iOS & Android) forwards notifications to the hotspot device
+    /// so it acts as a large smartband / dashboard screen.
+    ToHotspot,
+    /// Both directions allowed simultaneously.
+    Bidirectional,
+}
+
+impl NotifyDirection {
+    pub fn as_wire(self) -> &'static str {
+        match self {
+            NotifyDirection::ToPrimary => "to_primary",
+            NotifyDirection::ToHotspot => "to_hotspot",
+            NotifyDirection::Bidirectional => "bidirectional",
+        }
+    }
+
+    pub fn from_wire(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "to_hotspot" | "car_mode" | "smartband" => NotifyDirection::ToHotspot,
+            "bidirectional" | "both" => NotifyDirection::Bidirectional,
+            _ => NotifyDirection::ToPrimary,
+        }
+    }
+}
+
+/// Car Mode configuration allowing a hotspot device to become a large smartband
+/// receiving notifications from both iOS and Android primary devices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarModeConfig {
+    pub enabled: bool,
+    pub direction: NotifyDirection,
+    pub hotspot_device_id: Option<String>,
+    pub accept_ios: bool,
+    pub accept_android: bool,
+}
+
+impl Default for CarModeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            direction: NotifyDirection::ToPrimary,
+            hotspot_device_id: None,
+            accept_ios: true,
+            accept_android: true,
+        }
+    }
+}
+
+impl CarModeConfig {
+    /// Enables Car Mode on the given hotspot device, automatically switching
+    /// notification aggregation direction to [`NotifyDirection::ToHotspot`].
+    pub fn enable_for_hotspot(&mut self, hotspot_device_id: impl Into<String>) {
+        self.enabled = true;
+        self.direction = NotifyDirection::ToHotspot;
+        self.hotspot_device_id = Some(hotspot_device_id.into());
+    }
+
+    /// Disables Car Mode and restores the default [`NotifyDirection::ToPrimary`].
+    pub fn disable(&mut self) {
+        self.enabled = false;
+        self.direction = NotifyDirection::ToPrimary;
+    }
+
+    /// Returns the effective target device id for a notification originating from `source_os`
+    /// (`"ios"` / `"android"`). Returns `None` if Car Mode filters out that OS.
+    pub fn route_target<'a>(
+        &'a self,
+        source_os: &str,
+        primary_device_id: &'a str,
+    ) -> Option<&'a str> {
+        let os = source_os.trim().to_ascii_lowercase();
+        let os_allowed = match os.as_str() {
+            "ios" => self.accept_ios,
+            "android" => self.accept_android,
+            _ => true,
+        };
+        if !os_allowed {
+            return None;
+        }
+        if self.enabled && matches!(self.direction, NotifyDirection::ToHotspot | NotifyDirection::Bidirectional) {
+            return self.hotspot_device_id.as_deref().or(Some(primary_device_id));
+        }
+        Some(primary_device_id)
+    }
+}
+
 /// Multi-device notification aggregator with filtering, time-window deduplication,
-/// dismissal sync, and quick-reply routing back to the originating device.
+/// dismissal sync, Car Mode direction routing, and quick-reply routing back to the
+/// originating device.
 #[derive(Debug, Clone)]
 pub struct NotificationHub {
     pub filter: NotificationFilter,
+    pub car_mode: CarModeConfig,
     seen: HashMap<DedupKey, Vec<u64>>,
     items: Vec<AppNotification>,
 }
@@ -212,6 +305,7 @@ impl NotificationHub {
     pub fn new(filter: NotificationFilter) -> Self {
         Self {
             filter,
+            car_mode: CarModeConfig::default(),
             seen: HashMap::new(),
             items: Vec::new(),
         }
@@ -393,5 +487,24 @@ mod tests {
             hub.route_reply("n-1", "Too late", "windows-desk", 9_000),
             Err(NotifyError::NotFound)
         );
+    }
+
+    #[test]
+    fn car_mode_routes_ios_and_android_to_hotspot() {
+        let mut hub = NotificationHub::default();
+        assert_eq!(hub.car_mode.direction, NotifyDirection::ToPrimary);
+        assert_eq!(hub.car_mode.route_target("ios", "iphone-main"), Some("iphone-main"));
+
+        hub.car_mode.enable_for_hotspot("hotspot-car-band");
+        assert_eq!(hub.car_mode.direction, NotifyDirection::ToHotspot);
+        assert_eq!(hub.car_mode.route_target("ios", "iphone-main"), Some("hotspot-car-band"));
+        assert_eq!(hub.car_mode.route_target("android", "pixel-main"), Some("hotspot-car-band"));
+
+        hub.car_mode.accept_ios = false;
+        assert_eq!(hub.car_mode.route_target("ios", "iphone-main"), None);
+        assert_eq!(hub.car_mode.route_target("android", "pixel-main"), Some("hotspot-car-band"));
+
+        hub.car_mode.disable();
+        assert_eq!(hub.car_mode.direction, NotifyDirection::ToPrimary);
     }
 }
