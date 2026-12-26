@@ -142,6 +142,15 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
   bool _daemonSyncing = false;
   String _daemonStatus = 'Not synced';
   bool _spamShieldEnabled = true;
+  bool _hapticsEnabled = true;
+
+  void _hapticSelection() {
+    if (_hapticsEnabled) HapticFeedback.selectionClick();
+  }
+
+  void _hapticLight() {
+    if (_hapticsEnabled) HapticFeedback.lightImpact();
+  }
 
   @override
   void initState() {
@@ -530,7 +539,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
-          HapticFeedback.selectionClick();
+          _hapticSelection();
           setState(() => _selectedIndex = index);
         },
         destinations: const [
@@ -558,7 +567,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             ],
             selected: {_state.activeSim},
             onSelectionChanged: (sel) {
-              HapticFeedback.selectionClick();
+              _hapticSelection();
               setState(() => _state = _state.copyWith(activeSim: sel.first));
             },
           ),
@@ -571,7 +580,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                 label: Text(t.label),
                 selected: _state.activeTransport == t,
                 onSelected: (_) {
-                  HapticFeedback.selectionClick();
+                  _hapticSelection();
                   _switchTransport(t);
                 },
               );
@@ -616,7 +625,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
                 ),
                 IconButton(
                   onPressed: () {
-                    HapticFeedback.lightImpact();
+                    _hapticLight();
                     _backspace();
                   },
                   icon: const Icon(Icons.backspace_outlined),
@@ -637,9 +646,12 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
               ),
               itemBuilder: (_, i) {
                 final k = keys[i];
-                return FilledButton.tonal(
-                  onPressed: () => _appendDigit(k),
-                  child: Text(k, style: const TextStyle(fontSize: 22)),
+                return _DialKeyButton(
+                  label: k,
+                  onPressed: () {
+                    _hapticSelection();
+                    _appendDigit(k);
+                  },
                 );
               },
             ),
@@ -1241,6 +1253,28 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
         ),
         const SizedBox(height: 10),
         Card(
+          child: SwitchListTile(
+            secondary: Icon(
+              Icons.vibration,
+              color: _hapticsEnabled
+                  ? const Color(0xFF2DD4A0)
+                  : Colors.white54,
+            ),
+            title: const Text('Haptic Feedback'),
+            subtitle: Text(
+              _hapticsEnabled
+                  ? 'Subtle tap feedback on keypad & controls'
+                  : 'Off (silent taps)',
+            ),
+            value: _hapticsEnabled,
+            onChanged: (val) {
+              setState(() => _hapticsEnabled = val);
+              if (val) HapticFeedback.selectionClick();
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
           color: const Color(0xFF171C26),
           child: ListTile(
             leading: const Icon(Icons.cloud_outlined),
@@ -1641,6 +1675,46 @@ class _QuickReplyDialogState extends State<_QuickReplyDialog> {
           child: const Text('Send'),
         ),
       ],
+    );
+  }
+}
+
+class _DialKeyButton extends StatefulWidget {
+  const _DialKeyButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<_DialKeyButton> createState() => _DialKeyButtonState();
+}
+
+class _DialKeyButtonState extends State<_DialKeyButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.93 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOutCubic,
+        child: FilledButton.tonal(
+          onPressed: widget.onPressed,
+          child: Text(widget.label, style: const TextStyle(fontSize: 22)),
+        ),
+      ),
     );
   }
 }
