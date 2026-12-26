@@ -529,7 +529,10 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
       body: SafeArea(child: pages[_selectedIndex]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+        onDestinationSelected: (index) {
+          HapticFeedback.selectionClick();
+          setState(() => _selectedIndex = index);
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dialpad), label: 'Keypad'),
           NavigationDestination(icon: Icon(Icons.message_outlined), label: 'Messages'),
@@ -555,6 +558,7 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
             ],
             selected: {_state.activeSim},
             onSelectionChanged: (sel) {
+              HapticFeedback.selectionClick();
               setState(() => _state = _state.copyWith(activeSim: sel.first));
             },
           ),
@@ -566,34 +570,55 @@ class _OmniSimHomeScreenState extends State<OmniSimHomeScreen> {
               return ChoiceChip(
                 label: Text(t.label),
                 selected: _state.activeTransport == t,
-                onSelected: (_) => _switchTransport(t),
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  _switchTransport(t);
+                },
               );
             }).toList(),
           ),
           const SizedBox(height: 20),
-          // Number display
+          // Number display with subtle mechanical border & rolling transition
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFF171C26),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFF131A26),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF222E42)),
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    _dialBuffer.isEmpty ? 'Enter number' : _dialBuffer,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 26,
-                      letterSpacing: 1.5,
-                      color: _dialBuffer.isEmpty ? Colors.white38 : Colors.white,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 140),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.12),
+                          end: Offset.zero,
+                        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+                        child: child,
+                      ),
+                    ),
+                    child: Text(
+                      _dialBuffer.isEmpty ? 'Enter number' : _dialBuffer,
+                      key: ValueKey(_dialBuffer),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 26,
+                        letterSpacing: 1.5,
+                        color: _dialBuffer.isEmpty ? Colors.white38 : Colors.white,
+                      ),
                     ),
                   ),
                 ),
                 IconButton(
-                  onPressed: _backspace,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _backspace();
+                  },
                   icon: const Icon(Icons.backspace_outlined),
                 ),
               ],
