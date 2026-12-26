@@ -8,6 +8,7 @@
 //! - VoHive / VoCat / DJI 4G / EC20 multi-module gateway node descriptor
 
 pub use ipsec_parser;
+pub mod tunnel;
 
 pub const IKEV2_HEADER_LEN: usize = 28;
 pub const IKEV2_VERSION: u8 = 0x20; // major=2, minor=0
