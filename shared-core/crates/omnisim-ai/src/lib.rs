@@ -57,10 +57,66 @@ pub const RECOMMENDED_ONNX_MODEL: OnnxModelManifest = OnnxModelManifest {
     quantized: true,
 };
 
+/// Where the ONNX model runs — user-selectable across devices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiPlacement {
+    /// Run on the daily primary phone (iPhone / Android client).
+    PrimaryDevice,
+    /// Offload to the spare Android SIM holder / hotspot device.
+    HotspotDevice,
+    /// Offload to a self-hosted Debian / OpenWrt / Docker `omnisim-daemon`.
+    SelfHostedDaemon,
+    /// Do not load or run any ONNX model.
+    Disabled,
+}
+
+impl AiPlacement {
+    pub fn as_wire(self) -> &'static str {
+        match self {
+            AiPlacement::PrimaryDevice => "primary_device",
+            AiPlacement::HotspotDevice => "hotspot_device",
+            AiPlacement::SelfHostedDaemon => "self_hosted_daemon",
+            AiPlacement::Disabled => "disabled",
+        }
+    }
+
+    pub fn from_wire(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "primary" | "primary_device" => AiPlacement::PrimaryDevice,
+            "hotspot" | "hotspot_device" => AiPlacement::HotspotDevice,
+            "daemon" | "self_hosted_daemon" | "router" => AiPlacement::SelfHostedDaemon,
+            _ => AiPlacement::Disabled,
+        }
+    }
+}
+
+/// Which audio/text stage triggers the on-device ONNX guard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiPipelineMode {
+    /// Only SMS text / caller metadata (lowest CPU & battery).
+    MetadataOnly,
+    /// Streaming live call transcript chunks during an active call.
+    LiveTranscript,
+    /// Analyze saved recording after the call ends (requires opt-in recording).
+    PostCallRecording,
+}
+
+impl AiPipelineMode {
+    pub fn as_wire(self) -> &'static str {
+        match self {
+            AiPipelineMode::MetadataOnly => "metadata_only",
+            AiPipelineMode::LiveTranscript => "live_transcript",
+            AiPipelineMode::PostCallRecording => "post_call_recording",
+        }
+    }
+}
+
 /// Resource and safety configuration for the 0.1B-parameter on-device ONNX model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiModelGuardConfig {
     pub enabled: bool,
+    pub placement: AiPlacement,
+    pub mode: AiPipelineMode,
     pub model_id: String,
     pub model_path: Option<String>,
     pub max_ram_mb: u32,
@@ -74,6 +130,8 @@ impl Default for AiModelGuardConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            placement: AiPlacement::Disabled,
+            mode: AiPipelineMode::MetadataOnly,
             model_id: RECOMMENDED_ONNX_MODEL.repo_id.to_string(),
             model_path: None,
             max_ram_mb: 256,
