@@ -103,6 +103,7 @@ jobs:
   ios-kit:
     name: Swift OmniSimKit Test
     runs-on: macos-latest
+    needs: [ios-app]
     defaults:
       run:
         working-directory: ios-client
@@ -114,6 +115,7 @@ jobs:
   rust-macos:
     name: Rust Core (macOS)
     runs-on: macos-latest
+    needs: [ios-kit]
     defaults:
       run:
         working-directory: shared-core
