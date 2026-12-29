@@ -3,10 +3,12 @@
 
 pub mod registrar;
 pub mod routing;
+pub mod rtp_dtmf;
 pub mod udp;
 
 pub use registrar::{CancelTarget, LocalSipRegistrar, RingingLeg, SipError, SipRegistration};
 pub use routing::{select_call_transport, NetworkMode, NetworkState};
+pub use rtp_dtmf::{DtmfEvent, RtpJitterBuffer};
 pub use udp::UdpSipServer;
 
 #[cfg(test)]
